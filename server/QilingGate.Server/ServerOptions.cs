@@ -27,6 +27,8 @@ public sealed class ServerOptions
     public string? InboundProvisionWebhookSecret { get; set; }
     public string? StripeWebhookSecret { get; set; }
     public string? MetricsBearerToken { get; set; }
+    /// <summary>Allow outbound webhooks to http:// and private/loopback addresses (SSRF risk). Default: false.</summary>
+    public bool WebhookAllowPrivateNetworks { get; set; } = false;
     public int RateLimitAuthPerMinute { get; set; } = 30;
     public int RateLimitPublicPerMinute { get; set; } = 180;
 
@@ -63,6 +65,7 @@ public sealed class ServerOptions
             InboundProvisionWebhookSecret = Env("QILING_PROVISION_WEBHOOK_SECRET"),
             StripeWebhookSecret = Env("QILING_STRIPE_WEBHOOK_SECRET"),
             MetricsBearerToken = Env("QILING_METRICS_TOKEN"),
+            WebhookAllowPrivateNetworks = EnvBool("QILING_WEBHOOK_ALLOW_PRIVATE_NETWORKS", false),
             RateLimitAuthPerMinute = Math.Clamp(EnvInt("QILING_RATE_LIMIT_AUTH_PER_MIN", 30), 5, 10_000),
             RateLimitPublicPerMinute = Math.Clamp(EnvInt("QILING_RATE_LIMIT_PUBLIC_PER_MIN", 180), 10, 100_000),
             NotBeforeLeewaySeconds = EnvInt("QILING_NBF_LEEWAY_SECONDS", TimePolicy.DefaultNotBeforeLeewaySeconds),

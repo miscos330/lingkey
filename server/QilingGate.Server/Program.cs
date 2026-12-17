@@ -62,8 +62,9 @@ var signer = new CachedSignerAdapter(
     clock: clock);
 
 var metrics = new GateMetrics();
-var webhookHttp = new HttpClient();
-var webhooks = new WebhookDispatcher(store, webhookHttp, clock);
+var webhookPolicy = new WebhookUrlPolicy(options.WebhookAllowPrivateNetworks);
+var webhookHttp = webhookPolicy.CreateHttpClient();
+var webhooks = new WebhookDispatcher(store, webhookHttp, clock, webhookPolicy);
 var engine = new LicensingEngine(store, signer, hasher, options, clock, webhooks);
 
 builder.Services.AddRateLimiter(rl =>
@@ -750,8 +751,11 @@ app.MapPost("/admin/api/webhooks", async (HttpContext ctx, CreateWebhookReq req,
 {
     var (sess, err) = await RequireAdminAsync(ctx, requireCsrf: true, requireStepUp: true, minRole: AdminRoles.Owner);
     if (err is not null || sess is null) return err!;
-    if (string.IsNullOrWhiteSpace(req.Name) || !Uri.TryCreate(req.Url, UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http"))
+    if (string.IsNullOrWhiteSpace(req.Name) || !Uri.TryCreate(req.Url, UriKind.Absolute, out var uri))
         return Results.Json(new { error = "invalid_webhook_parameters" }, statusCode: 400);
+    var urlError = webhookPolicy.Validate(req.Url);
+    if (urlError is not null)
+        return Results.Json(new { error = urlError }, statusCode: 400);
 
     var now = clock.GetUtcNow().ToUnixTimeSeconds();
     var secret = KeyHasher.GenerateOpaqueToken("whsec", 24);
