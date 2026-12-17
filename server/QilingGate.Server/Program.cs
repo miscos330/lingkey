@@ -7,6 +7,11 @@ using QilingGate.Server;
 using QilingGate.Signing;
 using QilingGate.Storage;
 
+if (args.Contains(HealthProbe.Flag))
+{
+    Environment.Exit(await HealthProbe.RunAsync(Environment.GetEnvironmentVariable("QILING_LISTEN_URL")));
+}
+
 var options = ServerOptions.FromEnvironment();
 var generatedDevPepper = false;
 if (string.IsNullOrWhiteSpace(options.PepperSpec))

@@ -16,5 +16,6 @@ ENV QILING_LISTEN_URL=http://0.0.0.0:8080 \
     QILING_KEYRING_PATH=/data/signing-keys.json
 EXPOSE 8080
 VOLUME ["/data"]
-HEALTHCHECK --interval=30s --timeout=3s CMD curl -fsS http://127.0.0.1:8080/healthz || exit 1
+# The aspnet base image has no curl/wget: the server binary probes its own /healthz.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["dotnet", "QilingGate.Server.dll", "--healthcheck"]
 ENTRYPOINT ["dotnet", "QilingGate.Server.dll"]
