@@ -43,9 +43,10 @@ docker pull ghcr.io/miscos330/qiling-gate:latest
 ### 本地运行（.NET 8+ SDK）
 
 ```powershell
-$env:QILING_PEPPER = "utf8:replace-with-at-least-16-chars-dev-secret"
+# 开发模式：自动生成临时 pepper，允许非 HTTPS Cookie；重启后数据不可用，切勿用于生产
+$env:QILING_DEV_MODE = "true"
 $env:QILING_ADMIN_USER = "admin"
-$env:QILING_ADMIN_PASSWORD = "change-me-strong-pass"
+$env:QILING_ADMIN_PASSWORD = "LocalDevPassw0rd!"
 dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
 # Web 控制台: http://127.0.0.1:8080/
 # API 文档:   http://127.0.0.1:8080/docs

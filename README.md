@@ -63,9 +63,10 @@ docker pull ghcr.io/miscos330/qiling-gate:latest
 ### Local (.NET 8+ SDK)
 
 ```bash
-export QILING_PEPPER="utf8:replace-with-at-least-16-chars-dev-secret"
+# Dev mode: ephemeral pepper, insecure cookies allowed. Data does NOT survive restarts.
+export QILING_DEV_MODE="true"
 export QILING_ADMIN_USER="admin"
-export QILING_ADMIN_PASSWORD="change-me-strong-pass"
+export QILING_ADMIN_PASSWORD="LocalDevPassw0rd!"
 
 dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
 # Web Console: http://127.0.0.1:8080/
