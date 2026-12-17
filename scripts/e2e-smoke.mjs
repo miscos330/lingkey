@@ -212,6 +212,16 @@ async function main() {
     });
     assert(issued.status === 200 && issued.data.action === 'issued' && issued.data.license_id, `Stripe issue failed: ${issued.status}: ${issued.text}`);
 
+    // Stripe retries deliveries: the same event id must not issue a second license.
+    const redelivered = await reqJson('/v2/hooks/stripe', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'stripe-signature': signStripe(checkoutBody) },
+      body: checkoutBody,
+    });
+    assert(redelivered.status === 200 && redelivered.data.action === 'duplicate' && redelivered.data.license_id === issued.data.license_id,
+      `Stripe duplicate delivery must be idempotent: ${redelivered.status}: ${redelivered.text}`);
+    assert(!('license_key' in redelivered.data), 'duplicate delivery must not leak a license key');
+
     const refundBody = JSON.stringify({
       id: 'evt_e2e_refund_1',
       type: 'charge.refunded',

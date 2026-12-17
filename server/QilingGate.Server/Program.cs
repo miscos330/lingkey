@@ -425,6 +425,11 @@ app.MapPost("/v2/hooks/stripe", async (HttpContext ctx, CancellationToken ct) =>
 
         if (evType == "checkout.session.completed")
         {
+            if (string.IsNullOrWhiteSpace(evId))
+            {
+                metrics.IncWebhookStripe(false);
+                return Results.Json(new { error = "missing_event_id" }, statusCode: 400);
+            }
             var prodCode = Meta(objEl, "product_code");
             if (string.IsNullOrWhiteSpace(prodCode))
                 return Results.Ok(new { ignored = true, reason = "missing_product_code_metadata" });
@@ -442,7 +447,13 @@ app.MapPost("/v2/hooks/stripe", async (HttpContext ctx, CancellationToken ct) =>
                 hasher.HashLicenseKey(plain), prefix, label,
                 LicenseStatus.Active, seats, prod.DefaultLeaseTtlSeconds, prod.DefaultGraceSeconds,
                 1, exp, metaJson, now, now);
-            await store.CreateLicenseAsync(lic, ct);
+            // Stripe delivers events at least once and retries on timeouts/5xx: issue exactly one license per event.
+            var (issued, created) = await store.CreateLicenseOnceAsync(lic, "stripe", evId, ct);
+            if (!created)
+            {
+                metrics.IncWebhookStripe(true);
+                return Results.Ok(new { action = "duplicate", license_id = issued.Id, key_prefix = issued.KeyPrefix });
+            }
             await store.AppendAuditAsync(tenant.Id, "webhook", "stripe", "license.issued", "license", lic.Id, metaJson, now, ct);
             metrics.IncWebhookStripe(true);
             return Results.Ok(new { action = "issued", license_id = lic.Id, license_key = plain, key_prefix = prefix, expires_at_unix = exp });
