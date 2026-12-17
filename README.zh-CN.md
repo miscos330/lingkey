@@ -61,6 +61,15 @@ docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml --profile postgres up -d
 ```
 
+### 部署在反向代理之后
+
+按 IP 限流需要拿到真实客户端地址。放在 Nginx、Caddy、Traefik 或 Cloudflare Tunnel 之后时，需要显式信任代理（来自其他来源的转发头会被忽略）：
+
+```bash
+QILING_TRUSTED_PROXIES=private          # 或写明具体 IP/CIDR，例如 172.18.0.0/16
+QILING_CLIENT_IP_HEADER=CF-Connecting-IP # 可选，Cloudflare 场景使用
+```
+
 ### 运行测试
 
 ```bash

@@ -83,6 +83,16 @@ docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml --profile postgres up -d
 ```
 
+### Behind a reverse proxy
+
+Per-IP rate limits must see the real client address. When running behind Nginx, Caddy, Traefik or a
+Cloudflare Tunnel, trust the proxy explicitly (forwarding headers from anyone else are ignored):
+
+```bash
+QILING_TRUSTED_PROXIES=private          # or explicit IPs/CIDRs, e.g. 172.18.0.0/16
+QILING_CLIENT_IP_HEADER=CF-Connecting-IP # optional, for Cloudflare
+```
+
 ### Run Tests
 
 ```bash
