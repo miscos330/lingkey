@@ -38,6 +38,13 @@ LINGKEY_DEV_MODE=true LINGKEY_ADMIN_PASSWORD='LocalDevPassw0rd!' \
 # 控制台 http://127.0.0.1:8080/ · API 文档 /docs · OpenAPI /openapi/v1.json
 ```
 
+然后用 SDK 给你的软件接入授权（完整示例见 [examples](./examples)）：
+
+```bash
+npm install lingkey            # TypeScript / JavaScript（Node、Electron、Bun、Deno）
+pip install "lingkey[crypto]"  # Python
+```
+
 [Releases](https://github.com/miscos330/lingkey/releases) 页面提供 Windows x64、Linux x64、Linux arm64 的预编译包，镜像为 `ghcr.io/miscos330/lingkey`（amd64 + arm64）。
 
 ## 功能一览

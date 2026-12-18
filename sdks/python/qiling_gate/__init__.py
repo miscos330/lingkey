@@ -1,27 +1,7 @@
-from .client import (
-    ClockSync,
-    QilingGateClient,
-    b64u_decode,
-    b64u_encode,
-    build_device_proof_message,
-    canonical_encode,
-    compute_device_key_id,
-    compute_shard_hex,
-    is_active_window,
-    is_expired,
-    normalize_license_key,
-)
+"""Deprecated: the project was renamed to LingKey. Use ``import lingkey`` instead."""
+import warnings
 
-__all__ = [
-    "ClockSync",
-    "QilingGateClient",
-    "b64u_decode",
-    "b64u_encode",
-    "build_device_proof_message",
-    "canonical_encode",
-    "compute_device_key_id",
-    "compute_shard_hex",
-    "is_active_window",
-    "is_expired",
-    "normalize_license_key",
-]
+from lingkey import *  # noqa: F401,F403
+from lingkey import __all__  # noqa: F401
+
+warnings.warn("The 'qiling_gate' package is deprecated; import 'lingkey' instead.", DeprecationWarning, stacklevel=2)

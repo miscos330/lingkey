@@ -1,0 +1,7 @@
+{
+  "name": "lingkey-example-node",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node license-check.mjs" },
+  "dependencies": { "lingkey": "^0.3.1" }
+}

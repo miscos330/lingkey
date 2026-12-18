@@ -38,6 +38,13 @@ LINGKEY_DEV_MODE=true LINGKEY_ADMIN_PASSWORD='LocalDevPassw0rd!' \
 # Console http://127.0.0.1:8080/ · API docs /docs · OpenAPI /openapi/v1.json
 ```
 
+Then add licensing to your app with an SDK (see [examples](./examples)):
+
+```bash
+npm install lingkey            # TypeScript / JavaScript (Node, Electron, Bun, Deno)
+pip install "lingkey[crypto]"  # Python
+```
+
 Prebuilt binaries for Windows x64, Linux x64 and Linux arm64 are on the [Releases](https://github.com/miscos330/lingkey/releases) page, and the image is `ghcr.io/miscos330/lingkey` (amd64 + arm64).
 
 ## What you get

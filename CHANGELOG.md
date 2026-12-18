@@ -2,6 +2,16 @@
 
 All notable changes to **LingKey** (formerly QilingGate) are documented here.
 
+## [Unreleased]
+
+### Added
+- **SDKs ready for npm and PyPI as `lingkey`.** TypeScript: compiled ESM + type definitions, `deactivate()`, `fetchJwks()`, `verifyEnvelopeWithJwks()`, `exportDeviceIdentity()` / `importDeviceIdentity()` to persist the device key, and `LingKeyError` with the server's error `code`. Python: `DeviceIdentity`, `renew()`, `deactivate()`, `fetch_jwks()`, `verify_envelope_offline()` / `verify_envelope_with_jwks()` and `LingKeyError`.
+- `publish-sdks.yml` publishes both SDKs on each GitHub Release once `NPM_TOKEN` / PyPI trusted publishing are set up.
+- Runnable examples in `examples/node` and `examples/python`, exercised by CI against a live server, plus `scripts/demo-license.mjs` to create a demo license.
+
+### Changed
+- `QilingGateClient` (both SDKs) and the Python `qiling_gate` package remain as deprecated aliases.
+
 ## [0.3.1] - 2026-12-18
 
 ### Changed
