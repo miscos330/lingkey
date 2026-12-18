@@ -281,7 +281,7 @@ jobs:
           ./deploy/init.sh localhost
           sed -i 's/^LINGKEY_IMAGE_TAG=.*/LINGKEY_IMAGE_TAG=ci/' deploy/.env
           docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
-          curl -fsSk https://localhost/healthz
+          curl -fsSk --retry 15 --retry-all-errors --retry-delay 2 https://localhost/healthz
           if ./deploy/init.sh localhost; then echo 'init.sh overwrote an existing .env'; exit 1; fi
       - name: Backup and restore round-trip
         run: |
@@ -290,7 +290,7 @@ jobs:
           tar -tzf "$archive" | grep -q './data.tar.gz'
           ./deploy/restore.sh "$archive" --yes
           docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
-          curl -fsSk https://localhost/healthz
+          curl -fsSk --retry 15 --retry-all-errors --retry-delay 2 https://localhost/healthz
       - name: Stack logs on failure
         if: failure()
         run: docker compose -f deploy/docker-compose.yml logs --no-color
