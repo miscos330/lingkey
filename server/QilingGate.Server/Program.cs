@@ -7,9 +7,23 @@ using QilingGate.Server;
 using QilingGate.Signing;
 using QilingGate.Storage;
 
+if (args.Contains(HealthProbe.Flag))
+{
+    Environment.Exit(await HealthProbe.RunAsync(Environment.GetEnvironmentVariable("QILING_LISTEN_URL")));
+}
+
 var options = ServerOptions.FromEnvironment();
+var startupErrors = options.ValidateForStartup();
+if (startupErrors.Count > 0)
+{
+    Console.Error.WriteLine("QilingGate refused to start because of unsafe configuration:");
+    foreach (var e in startupErrors)
+        Console.Error.WriteLine("  - " + e);
+    Environment.Exit(2);
+}
+
 var generatedDevPepper = false;
-if (string.IsNullOrWhiteSpace(options.PepperSpec))
+if (string.IsNullOrWhiteSpace(options.PepperSpec) && options.DevMode)
 {
     var devKey = RandomNumberGenerator.GetBytes(32);
     options.PepperSpec = "base64:" + Convert.ToBase64String(devKey);
@@ -123,7 +137,9 @@ if (existingAdmin is null)
         app.Logger.LogWarning("Ephemeral bootstrap admin password (set QILING_ADMIN_PASSWORD in production): {Password}", options.BootstrapAdminPassword);
 }
 if (generatedDevPepper)
-    app.Logger.LogWarning("Using ephemeral QILING_PEPPER (dev only). Set QILING_PEPPER=base64:... before deploying so hashes survive restarts.");
+    app.Logger.LogWarning("QILING_DEV_MODE: using an ephemeral QILING_PEPPER. All license keys and signing keys become unusable after restart. Never use dev mode in production.");
+if (options.DevMode)
+    app.Logger.LogWarning("QILING_DEV_MODE is enabled: relaxed startup checks and insecure cookies are allowed. Do not use in production.");
 
 // Security headers middleware
 app.Use(async (ctx, next) =>
@@ -426,6 +442,11 @@ app.MapPost("/v2/hooks/stripe", async (HttpContext ctx, CancellationToken ct) =>
 
         if (evType == "checkout.session.completed")
         {
+            if (string.IsNullOrWhiteSpace(evId))
+            {
+                metrics.IncWebhookStripe(false);
+                return Results.Json(new { error = "missing_event_id" }, statusCode: 400);
+            }
             var prodCode = Meta(objEl, "product_code");
             if (string.IsNullOrWhiteSpace(prodCode))
                 return Results.Ok(new { ignored = true, reason = "missing_product_code_metadata" });
@@ -443,7 +464,13 @@ app.MapPost("/v2/hooks/stripe", async (HttpContext ctx, CancellationToken ct) =>
                 hasher.HashLicenseKey(plain), prefix, label,
                 LicenseStatus.Active, seats, prod.DefaultLeaseTtlSeconds, prod.DefaultGraceSeconds,
                 1, exp, metaJson, now, now);
-            await store.CreateLicenseAsync(lic, ct);
+            // Stripe delivers events at least once and retries on timeouts/5xx: issue exactly one license per event.
+            var (issued, created) = await store.CreateLicenseOnceAsync(lic, "stripe", evId, ct);
+            if (!created)
+            {
+                metrics.IncWebhookStripe(true);
+                return Results.Ok(new { action = "duplicate", license_id = issued.Id, key_prefix = issued.KeyPrefix });
+            }
             await store.AppendAuditAsync(tenant.Id, "webhook", "stripe", "license.issued", "license", lic.Id, metaJson, now, ct);
             metrics.IncWebhookStripe(true);
             return Results.Ok(new { action = "issued", license_id = lic.Id, license_key = plain, key_prefix = prefix, expires_at_unix = exp });

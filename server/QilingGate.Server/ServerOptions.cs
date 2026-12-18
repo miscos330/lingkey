@@ -41,12 +41,20 @@ public sealed class ServerOptions
     public int SignerCacheTtlSeconds { get; set; } = 300;
     public int SignerNegativeCacheTtlSeconds { get; set; } = 60;
     public bool StrictEpochBumpOnRefreshReplay { get; set; } = false;
-    public bool AllowInsecureCookies { get; set; } = true; // Set false behind TLS in production
+    public bool AllowInsecureCookies { get; set; } = false; // Only true in dev mode or when explicitly enabled
+
+    /// <summary>
+    /// Development mode relaxes startup checks: an ephemeral pepper may be generated and
+    /// insecure (non-TLS) admin cookies are allowed by default. Never enable in production.
+    /// </summary>
+    public bool DevMode { get; set; } = false;
 
     public static ServerOptions FromEnvironment()
     {
+        var devMode = EnvBool("QILING_DEV_MODE", false);
         var opt = new ServerOptions
         {
+            DevMode = devMode,
             ListenUrl = Env("QILING_LISTEN_URL") ?? "http://127.0.0.1:8080",
             StorageProvider = (Env("QILING_STORAGE") ?? "sqlite").ToLowerInvariant(),
             SqlitePath = Env("QILING_SQLITE_PATH") ?? "data/qiling-gate.db",
@@ -75,9 +83,49 @@ public sealed class ServerOptions
             AdminSessionTtlSeconds = Math.Clamp(EnvInt("QILING_ADMIN_SESSION_TTL_SECONDS", 28_800), 300, 86_400),
             AdminStepUpTtlSeconds = TimePolicy.ClampStepUpTtl(EnvInt("QILING_ADMIN_STEPUP_TTL_SECONDS", TimePolicy.DefaultStepUpTtlSeconds)),
             StrictEpochBumpOnRefreshReplay = EnvBool("QILING_STRICT_EPOCH_BUMP_ON_REPLAY", false),
-            AllowInsecureCookies = EnvBool("QILING_ALLOW_INSECURE_COOKIES", true),
+            AllowInsecureCookies = EnvBool("QILING_ALLOW_INSECURE_COOKIES", devMode),
         };
         return opt;
+    }
+
+    private static readonly string[] PlaceholderMarkers =
+    {
+        "replace-with", "replace_with", "change-me", "change_me", "changeme", "your-secret", "example-secret",
+    };
+
+    /// <summary>True when a configured secret still contains a template placeholder from the docs or .env.example.</summary>
+    public static bool LooksLikePlaceholder(string? value) =>
+        !string.IsNullOrWhiteSpace(value) &&
+        PlaceholderMarkers.Any(m => value.Contains(m, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Returns human-readable configuration errors that must stop the server from starting.
+    /// Outside dev mode a missing or placeholder pepper would silently make every stored
+    /// license-key hash and the encrypted signing keyring unusable after the next restart.
+    /// </summary>
+    public IReadOnlyList<string> ValidateForStartup()
+    {
+        var errors = new List<string>();
+        if (DevMode) return errors;
+
+        if (string.IsNullOrWhiteSpace(PepperSpec))
+            errors.Add("QILING_PEPPER is not set. Generate one with `openssl rand -base64 32` and set QILING_PEPPER=base64:<value>. " +
+                       "Back it up: losing it makes every license key and the signing keyring unrecoverable. " +
+                       "(For local experiments only, set QILING_DEV_MODE=true to use an ephemeral pepper.)");
+        else if (LooksLikePlaceholder(PepperSpec))
+            errors.Add("QILING_PEPPER still contains the placeholder value from the example config. Replace it with a real secret (`openssl rand -base64 32`).");
+
+        if (LooksLikePlaceholder(BootstrapAdminPassword))
+            errors.Add("QILING_ADMIN_PASSWORD still contains the placeholder value from the example config. Set a strong password, or leave it empty to have one generated and printed once in the log.");
+
+        if (!string.IsNullOrWhiteSpace(InboundProvisionWebhookSecret) && LooksLikePlaceholder(InboundProvisionWebhookSecret))
+            errors.Add("QILING_PROVISION_WEBHOOK_SECRET still contains a placeholder value.");
+        if (!string.IsNullOrWhiteSpace(StripeWebhookSecret) && LooksLikePlaceholder(StripeWebhookSecret))
+            errors.Add("QILING_STRIPE_WEBHOOK_SECRET still contains a placeholder value.");
+        if (!string.IsNullOrWhiteSpace(MetricsBearerToken) && LooksLikePlaceholder(MetricsBearerToken))
+            errors.Add("QILING_METRICS_TOKEN still contains a placeholder value.");
+
+        return errors;
     }
 
     private static string? Env(string key)

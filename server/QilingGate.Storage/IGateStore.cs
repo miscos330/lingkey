@@ -70,6 +70,13 @@ public interface IGateStore
 
     // Licenses
     Task<License> CreateLicenseAsync(License license, CancellationToken ct = default);
+
+    /// <summary>
+    /// Idempotently issues a license for an external event (e.g. a payment-provider webhook delivery).
+    /// The first call creates <paramref name="license"/>; later calls with the same tenant/provider/event id
+    /// return the license created the first time with <c>Created = false</c>.
+    /// </summary>
+    Task<(License License, bool Created)> CreateLicenseOnceAsync(License license, string provider, string externalEventId, CancellationToken ct = default);
     Task<License?> GetLicenseByIdAsync(string tenantId, string licenseId, CancellationToken ct = default);
     Task<License?> GetLicenseByHashAsync(string tenantId, string keyHashHex, CancellationToken ct = default);
     Task<IReadOnlyList<License>> ListLicensesAsync(string tenantId, string? productId = null, int limit = 200, CancellationToken ct = default);
@@ -189,6 +196,9 @@ public interface IGateStore
 
 internal static class MigrationLoader
 {
+    /// <summary>Ordered list of embedded migrations; each file must be idempotent.</summary>
+    public static readonly string[] Versions = { "001_initial", "002_external_events" };
+
     public static string Load(string provider, string fileName)
     {
         var asm = typeof(MigrationLoader).Assembly;

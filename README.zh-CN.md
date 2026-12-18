@@ -3,10 +3,10 @@
 [![CI](https://github.com/miscos330/qiling-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/miscos330/qiling-gate/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/miscos330/qiling-gate)](https://github.com/miscos330/qiling-gate/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![.NET](https://img.shields.io/badge/.NET-8.0-512bd4.svg)](https://dotnet.microsoft.com/)
+[![.NET](https://img.shields.io/badge/.NET-10.0-512bd4.svg)](https://dotnet.microsoft.com/)
 
 > 轻量、现代、可自托管的开源软件授权与 Ed25519 签名验证平台。  
-> **Apache-2.0** · **.NET 8** · **SQLite（零配置默认）/ PostgreSQL 17（生产）** · **内置 Ed25519 + 可选 Vault Transit**
+> **Apache-2.0** · **.NET 10 LTS** · **SQLite（零配置默认）/ PostgreSQL 17（生产）** · **内置 Ed25519 + 可选 Vault Transit**
 
 [English README](./README.md) · [Protocol v2 协议规范](./docs/protocol-v2.md) · [安全模型与 18 项架构修复](./docs/security-and-fixes.md) · [更新日志](./CHANGELOG.md) · [安全策略](./SECURITY.md)
 
@@ -40,12 +40,13 @@
 docker pull ghcr.io/miscos330/qiling-gate:latest
 ```
 
-### 本地运行（.NET 8+ SDK）
+### 本地运行（.NET 10 SDK）
 
 ```powershell
-$env:QILING_PEPPER = "utf8:replace-with-at-least-16-chars-dev-secret"
+# 开发模式：自动生成临时 pepper，允许非 HTTPS Cookie；重启后数据不可用，切勿用于生产
+$env:QILING_DEV_MODE = "true"
 $env:QILING_ADMIN_USER = "admin"
-$env:QILING_ADMIN_PASSWORD = "change-me-strong-pass"
+$env:QILING_ADMIN_PASSWORD = "LocalDevPassw0rd!"
 dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
 # Web 控制台: http://127.0.0.1:8080/
 # API 文档:   http://127.0.0.1:8080/docs
