@@ -13,8 +13,17 @@ if (args.Contains(HealthProbe.Flag))
 }
 
 var options = ServerOptions.FromEnvironment();
+var startupErrors = options.ValidateForStartup();
+if (startupErrors.Count > 0)
+{
+    Console.Error.WriteLine("QilingGate refused to start because of unsafe configuration:");
+    foreach (var e in startupErrors)
+        Console.Error.WriteLine("  - " + e);
+    Environment.Exit(2);
+}
+
 var generatedDevPepper = false;
-if (string.IsNullOrWhiteSpace(options.PepperSpec))
+if (string.IsNullOrWhiteSpace(options.PepperSpec) && options.DevMode)
 {
     var devKey = RandomNumberGenerator.GetBytes(32);
     options.PepperSpec = "base64:" + Convert.ToBase64String(devKey);
@@ -127,7 +136,9 @@ if (existingAdmin is null)
         app.Logger.LogWarning("Ephemeral bootstrap admin password (set QILING_ADMIN_PASSWORD in production): {Password}", options.BootstrapAdminPassword);
 }
 if (generatedDevPepper)
-    app.Logger.LogWarning("Using ephemeral QILING_PEPPER (dev only). Set QILING_PEPPER=base64:... before deploying so hashes survive restarts.");
+    app.Logger.LogWarning("QILING_DEV_MODE: using an ephemeral QILING_PEPPER. All license keys and signing keys become unusable after restart. Never use dev mode in production.");
+if (options.DevMode)
+    app.Logger.LogWarning("QILING_DEV_MODE is enabled: relaxed startup checks and insecure cookies are allowed. Do not use in production.");
 
 // Security headers middleware
 app.Use(async (ctx, next) =>
