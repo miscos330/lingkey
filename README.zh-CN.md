@@ -8,7 +8,7 @@
 **面向独立开发者和小团队的开源自托管软件授权服务。**
 卡密授权、设备激活、离线许可、下载签名，一条命令部署在你自己的服务器上。
 
-[English](./README.md) · [部署指南](./docs/deploy.zh-CN.md) · [功能详解](./docs/features.zh-CN.md) · [协议规范](./docs/protocol-v2.md) · [更新日志](./CHANGELOG.md)
+[文档站](https://miscos330.github.io/lingkey/zh/getting-started) · [English](./README.md) · [部署指南](./docs/deploy.zh-CN.md) · [功能详解](./docs/features.zh-CN.md) · [协议规范](./docs/protocol-v2.md) · [更新日志](./CHANGELOG.md)
 
 > 本项目原名 **QilingGate（器灵）**。已有部署无需修改即可继续运行，旧的 `QILING_*` 配置仍然有效，详见[更新日志](./CHANGELOG.md)。
 

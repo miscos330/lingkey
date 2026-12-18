@@ -1,6 +1,6 @@
 # LingKey features in depth
 
-The short version is in the [README](../README.md). This page lists the engineering details.
+The short version is in the [README](https://github.com/miscos330/lingkey#readme). This page lists the engineering details.
 
 
 - **Zero-setup to production**: single unified binary (`QilingGate.Server`) serving Public Protocol v2 API, Admin API, interactive API docs (`/docs`), OpenAPI 3.1 (`/openapi/v1.json`), Prometheus metrics (`/metrics`), and an embedded **bilingual (`EN / 中文`)** light/dark Web Admin Console. Defaults to **SQLite WAL** and switches to **PostgreSQL 17** via one env var (`LINGKEY_STORAGE=postgres`).

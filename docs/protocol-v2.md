@@ -1,4 +1,4 @@
-# QilingGate Protocol v2 Specification
+# LingKey Protocol v2 Specification
 
 ## 1. Length-Prefixed Canonical Encoding
 

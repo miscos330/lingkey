@@ -1,6 +1,6 @@
 # 灵钥 LingKey 功能详解
 
-简要介绍见 [README](../README.zh-CN.md)，本页列出工程细节。
+简要介绍见 [README](https://github.com/miscos330/lingkey/blob/main/README.zh-CN.md)，本页列出工程细节。
 
 
 - **极简架构（4 个核心项目 + 单二进制部署）**：内置 Public Protocol v2 API、Admin API、交互式文档（`/docs`）、OpenAPI 3.1（`/openapi/v1.json`）、Prometheus 指标（`/metrics`）与 **EN / 中文双语** 亮/暗 Web 管理控制台；默认 SQLite WAL 开箱即用，一行环境变量切 PostgreSQL 17。
