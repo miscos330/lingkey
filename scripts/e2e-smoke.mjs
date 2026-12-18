@@ -276,8 +276,8 @@ async function main() {
 
   // 10. Optional auth rate-limit 429 check (run last so earlier login calls are unaffected)
   if (checkRateLimit) {
+    let saw429 = false;
     for (let i = 0; i < 40; i++) {
-    for (let i = 0; i < 240; i++) { // up to 60 s: cold starts on shared CI runners can be slow
       const r = await reqJson('/admin/api/auth/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
