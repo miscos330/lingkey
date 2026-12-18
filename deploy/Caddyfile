@@ -1,7 +1,7 @@
-# Caddy obtains and renews a Let's Encrypt / ZeroSSL certificate for QILING_DOMAIN automatically.
+# Caddy obtains and renews a Let's Encrypt / ZeroSSL certificate for LINGKEY_DOMAIN automatically.
 # Requirements: the domain's DNS A/AAAA record points at this server and ports 80 + 443 are reachable.
-# With QILING_DOMAIN=localhost Caddy uses its own local CA (for testing only).
-{$QILING_DOMAIN} {
+# With LINGKEY_DOMAIN=localhost Caddy uses its own local CA (for testing only).
+{$LINGKEY_DOMAIN} {
 	encode zstd gzip
 
 	header {
@@ -9,5 +9,5 @@
 		-Server
 	}
 
-	reverse_proxy qiling-gate:8080
+	reverse_proxy lingkey:8080
 }

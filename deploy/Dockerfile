@@ -1,4 +1,4 @@
-# Multi-stage non-root build for QilingGate (Apache-2.0)
+# Multi-stage non-root build for LingKey (Apache-2.0)
 # The SDK stage runs natively on the build host and cross-publishes for the target
 # architecture, so multi-arch images (linux/amd64 + linux/arm64) build without emulation.
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -14,10 +14,12 @@ WORKDIR /app
 RUN useradd --create-home --shell /usr/sbin/nologin qiling && mkdir -p /data && chown qiling:qiling /data
 COPY --from=build --chown=qiling:qiling /app/publish ./
 USER qiling
-ENV QILING_LISTEN_URL=http://0.0.0.0:8080 \
-    QILING_STORAGE=sqlite \
-    QILING_SQLITE_PATH=/data/qiling-gate.db \
-    QILING_KEYRING_PATH=/data/signing-keys.json
+# Image defaults. The server reads LINGKEY_X, then the legacy QILING_X, then LINGKEY_IMAGE_DEFAULT_X,
+# so anything you set (new or old name) overrides these.
+ENV LINGKEY_IMAGE_DEFAULT_LISTEN_URL=http://0.0.0.0:8080 \
+    LINGKEY_IMAGE_DEFAULT_STORAGE=sqlite \
+    LINGKEY_IMAGE_DEFAULT_SQLITE_PATH=/data/qiling-gate.db \
+    LINGKEY_IMAGE_DEFAULT_KEYRING_PATH=/data/signing-keys.json
 EXPOSE 8080
 VOLUME ["/data"]
 # The aspnet base image has no curl/wget: the server binary probes its own /healthz.

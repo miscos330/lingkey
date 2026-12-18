@@ -51,14 +51,14 @@ public sealed record CreateAdminUserReq(string Username, string Password, string
 
 public static class OpenApiDocumentBuilder
 {
-    public static readonly string Json = Template.Replace("__QILING_VERSION__", BuildInfo.Version);
+    public static readonly string Json = Template.Replace("__LINGKEY_VERSION__", BuildInfo.Version);
 
     private const string Template = """
     {
       "openapi": "3.1.0",
       "info": {
-        "title": "QilingGate API",
-        "version": "__QILING_VERSION__",
+        "title": "LingKey API",
+        "version": "__LINGKEY_VERSION__",
         "license": { "name": "Apache-2.0" },
         "description": "Self-hosted open-source software licensing and Ed25519 release verification server."
       },

@@ -100,7 +100,7 @@ public sealed class LocalEd25519Signer : ISignerAdapter
         if (!encrypted)
             return raw;
         if (_wrapKey is null)
-            throw new InvalidOperationException("Encrypted keyring requires wrap key derived from QILING_PEPPER.");
+            throw new InvalidOperationException("Encrypted keyring requires wrap key derived from LINGKEY_PEPPER.");
         var nonce = Base64Url.Decode(sk.WrapNonceBase64Url ?? throw new InvalidOperationException("Missing wrap nonce."));
         var tag = Base64Url.Decode(sk.WrapTagBase64Url ?? throw new InvalidOperationException("Missing wrap tag."));
         var plain = new byte[raw.Length];

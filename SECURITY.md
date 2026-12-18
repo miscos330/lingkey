@@ -14,7 +14,7 @@ Security fixes are maintained on the `main` branch and published in tagged relea
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
 Instead, report vulnerabilities privately via GitHub Security Advisories:
-`https://github.com/miscos330/qiling-gate/security/advisories/new`
+`https://github.com/miscos330/lingkey/security/advisories/new`
 
 Include:
 - Affected component (`QilingGate.Domain`, `QilingGate.Signing`, `QilingGate.Storage`, `QilingGate.Server`, SDK, or `edge/artifact-gate`).
@@ -23,7 +23,7 @@ Include:
 
 ## Security Design Invariants
 
-- License keys and admin session tokens are stored exclusively as HMAC-SHA256 digests keyed with `QILING_PEPPER`.
+- License keys and admin session tokens are stored exclusively as HMAC-SHA256 digests keyed with `LINGKEY_PEPPER`.
 - Ed25519 private keys in the local keyring are encrypted at rest with AES-256-GCM using an HKDF-derived subkey.
 - Admin sessions use `HttpOnly; SameSite=Strict` cookies plus a strictly **in-memory** CSRF token (never persisted to `localStorage`).
 - Invalid or expired session cookies execute read-only lookups without database mutations.

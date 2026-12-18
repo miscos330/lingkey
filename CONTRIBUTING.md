@@ -1,6 +1,6 @@
-# Contributing to QilingGate
+# Contributing to LingKey
 
-Thanks for considering a contribution to QilingGate!
+Thanks for considering a contribution to LingKey!
 
 ## Local Development Prerequisites
 
@@ -9,7 +9,7 @@ Thanks for considering a contribution to QilingGate!
   - **Node.js 22+** (TypeScript SDK, Web console syntax, Edge helpers, live E2E script)
   - **Python 3.10+** (Python SDK)
   - **CMake + C++20 compiler** (GCC/Clang/MSVC for `sdks/cpp`)
-  - **PostgreSQL 17** (optional local integration tests via `QILING_TEST_POSTGRES_DSN`)
+  - **PostgreSQL 17** (optional local integration tests via `LINGKEY_TEST_POSTGRES_DSN`)
 
 ## Running Verification Locally
 
@@ -18,7 +18,7 @@ Thanks for considering a contribution to QilingGate!
 dotnet test QilingGate.sln -c Release
 
 # 2. Optional PostgreSQL 17 integration test
-export QILING_TEST_POSTGRES_DSN="Host=127.0.0.1;Port=5432;Database=qiling_test;Username=postgres;Password=postgres"
+export LINGKEY_TEST_POSTGRES_DSN="Host=127.0.0.1;Port=5432;Database=qiling_test;Username=postgres;Password=postgres"
 dotnet test server/QilingGate.Tests/QilingGate.Tests.csproj -c Release --filter "FullyQualifiedName~PostgresIntegrationTests"
 
 # 3. Web console check

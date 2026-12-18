@@ -1,6 +1,22 @@
 # Changelog
 
-All notable changes to **QilingGate** are documented here.
+All notable changes to **LingKey** (formerly QilingGate) are documented here.
+
+## [0.3.1] - 2026-12-18
+
+### Changed
+- **Renamed to LingKey (灵钥).** Repository `miscos330/lingkey` (GitHub redirects the old URL), container image `ghcr.io/miscos330/lingkey`, release archives `lingkey-<tag>-<rid>`, Compose service `lingkey`. Volume names, database names and the SQLite file name are unchanged, so existing data stays attached.
+- **Settings are now `LINGKEY_*`.** Every `QILING_*` variable is still read as a fallback (the new name wins when both are set), and the server logs a one-line hint when it sees old names. To migrate a Compose deployment: `sed -i 's/^QILING_/LINGKEY_/' deploy/.env`.
+- `backup.sh` / `restore.sh` accept `.env` files with either prefix and old `qiling-backup-*` archives.
+- README rewritten around the new positioning; the detailed feature list moved to `docs/features.md`.
+
+### Upgrading from 0.3.0 with Docker Compose
+```bash
+./deploy/backup.sh
+git pull                     # the updated compose file points at ghcr.io/miscos330/lingkey
+docker compose -f deploy/docker-compose.yml up -d --remove-orphans
+```
+`--remove-orphans` removes the old `qiling-gate` container; the new `lingkey` container uses the same volumes.
 
 ## [0.3.0] - 2026-12-18
 
