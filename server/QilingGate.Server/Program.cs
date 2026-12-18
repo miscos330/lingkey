@@ -81,6 +81,9 @@ var webhookHttp = webhookPolicy.CreateHttpClient();
 var webhooks = new WebhookDispatcher(store, webhookHttp, clock, webhookPolicy);
 var engine = new LicensingEngine(store, signer, hasher, options, clock, webhooks);
 
+var clientIp = new ClientIpResolver(
+    ClientIpResolver.ParseTrustedProxies(options.TrustedProxies), options.ClientIpHeader);
+
 builder.Services.AddRateLimiter(rl =>
 {
     rl.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -92,7 +95,7 @@ builder.Services.AddRateLimiter(rl =>
     };
     rl.AddPolicy("auth", httpCtx =>
     {
-        var ip = httpCtx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var ip = clientIp.Resolve(httpCtx);
         return RateLimitPartition.GetFixedWindowLimiter($"auth:{ip}", _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = options.RateLimitAuthPerMinute,
@@ -102,7 +105,7 @@ builder.Services.AddRateLimiter(rl =>
     });
     rl.AddPolicy("public", httpCtx =>
     {
-        var ip = httpCtx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var ip = clientIp.Resolve(httpCtx);
         return RateLimitPartition.GetFixedWindowLimiter($"pub:{ip}", _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = options.RateLimitPublicPerMinute,
@@ -113,6 +116,7 @@ builder.Services.AddRateLimiter(rl =>
 });
 
 builder.Services.AddSingleton(options);
+builder.Services.AddSingleton(clientIp);
 builder.Services.AddSingleton(clock);
 builder.Services.AddSingleton(hasher);
 builder.Services.AddSingleton(store);
@@ -136,6 +140,8 @@ if (existingAdmin is null)
     if (generatedAdminPassword)
         app.Logger.LogWarning("Ephemeral bootstrap admin password (set QILING_ADMIN_PASSWORD in production): {Password}", options.BootstrapAdminPassword);
 }
+if (clientIp.HasTrustedProxies)
+    app.Logger.LogInformation("Trusting forwarded client IPs from QILING_TRUSTED_PROXIES={Proxies}.", options.TrustedProxies);
 if (generatedDevPepper)
     app.Logger.LogWarning("QILING_DEV_MODE: using an ephemeral QILING_PEPPER. All license keys and signing keys become unusable after restart. Never use dev mode in production.");
 if (options.DevMode)
