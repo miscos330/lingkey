@@ -1,15 +1,15 @@
-// Live HTTP end-to-end smoke suite for QilingGate v0.2.0+ (Node 22+, zero external deps).
+// Live HTTP end-to-end smoke suite for LingKey v0.2.0+ (Node 22+, zero external deps).
 import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 import { QilingGateClient, generateDeviceIdentity } from '../sdks/typescript/src/index.ts';
 
-const baseUrl = (process.env.QILING_E2E_URL || 'http://127.0.0.1:18741').replace(/\/+$/, '');
-const adminUser = process.env.QILING_ADMIN_USER || 'admin';
-const adminPassword = process.env.QILING_ADMIN_PASSWORD || '';
-const metricsToken = process.env.QILING_METRICS_TOKEN || '';
-const stripeSecret = process.env.QILING_STRIPE_WEBHOOK_SECRET || '';
-const provisionSecret = process.env.QILING_PROVISION_WEBHOOK_SECRET || '';
-const checkRateLimit = process.env.QILING_E2E_CHECK_RATELIMIT === '1';
+const baseUrl = (process.env.LINGKEY_E2E_URL || 'http://127.0.0.1:18741').replace(/\/+$/, '');
+const adminUser = process.env.LINGKEY_ADMIN_USER || 'admin';
+const adminPassword = process.env.LINGKEY_ADMIN_PASSWORD || '';
+const metricsToken = process.env.LINGKEY_METRICS_TOKEN || '';
+const stripeSecret = process.env.LINGKEY_STRIPE_WEBHOOK_SECRET || '';
+const provisionSecret = process.env.LINGKEY_PROVISION_WEBHOOK_SECRET || '';
+const checkRateLimit = process.env.LINGKEY_E2E_CHECK_RATELIMIT === '1';
 
 function assert(cond, msg) {
   if (!cond) throw new Error(`E2E assertion failed: ${msg}`);
@@ -64,15 +64,15 @@ function adminCall(session, path, method = 'GET', body = undefined, includeCsrf 
 }
 
 async function main() {
-  assert(adminPassword.length >= 8, 'QILING_ADMIN_PASSWORD env var is required');
+  assert(adminPassword.length >= 8, 'LINGKEY_ADMIN_PASSWORD env var is required');
 
   // 1. Health, interactive /docs, and OpenAPI 3.1
   const health = await waitHealthy();
-  const expectedVer = process.env.QILING_EXPECTED_VERSION ||
+  const expectedVer = process.env.LINGKEY_EXPECTED_VERSION ||
     readFileSync(new URL('../Directory.Build.props', import.meta.url), 'utf8').match(/<Version>([^<]+)<\/Version>/)[1];
   assert(health.version === expectedVer, `expected version ${expectedVer}, got ${health.version}`);
   const docs = await reqJson('/docs');
-  assert(docs.status === 200 && docs.text.includes('QilingGate API Reference'), 'GET /docs failed');
+  assert(docs.status === 200 && docs.text.includes('LingKey API Reference'), 'GET /docs failed');
   const openapi = await reqJson('/openapi/v1.json');
   assert(openapi.status === 200 && openapi.data?.info?.version === expectedVer, 'OpenAPI version mismatch');
   const rootHtml = await reqJson('/');

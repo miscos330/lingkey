@@ -1,115 +1,80 @@
-# QilingGate
+# LingKey 灵钥
 
-[![CI](https://github.com/miscos330/qiling-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/miscos330/qiling-gate/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/miscos330/qiling-gate)](https://github.com/miscos330/qiling-gate/releases)
+[![CI](https://github.com/miscos330/lingkey/actions/workflows/ci.yml/badge.svg)](https://github.com/miscos330/lingkey/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/miscos330/lingkey)](https://github.com/miscos330/lingkey/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512bd4.svg)](https://dotnet.microsoft.com/)
 
-> Self-hosted, open-source software licensing, Ed25519 lease signing, and encrypted content-key platform.  
-> **Apache-2.0** · **.NET 10 LTS** · **SQLite (zero-setup) & PostgreSQL 17** · **Built-in Ed25519 + optional Vault Transit**
+**Open-source, self-hosted software licensing for indie developers and small teams.**
+License keys, device activation, offline licenses and signed downloads, on your own server, deployed with one command.
 
-[中文说明 (README.zh-CN.md)](./README.zh-CN.md) · [Protocol v2 Spec](./docs/protocol-v2.md) · [Security & Engineering Fixes](./docs/security-and-fixes.md) · [Changelog](./CHANGELOG.md) · [Security Policy](./SECURITY.md)
+[中文说明](./README.zh-CN.md) · [Deployment guide](./docs/deploy.md) · [Features in depth](./docs/features.md) · [Protocol v2](./docs/protocol-v2.md) · [Changelog](./CHANGELOG.md)
 
-## Highlights
+> Formerly **QilingGate**. Existing deployments keep working: `QILING_*` settings are still read. See the [changelog](./CHANGELOG.md).
 
-- **Zero-setup to production**: single unified binary (`QilingGate.Server`) serving Public Protocol v2 API, Admin API, interactive API docs (`/docs`), OpenAPI 3.1 (`/openapi/v1.json`), Prometheus metrics (`/metrics`), and an embedded **bilingual (`EN / 中文`)** light/dark Web Admin Console. Defaults to **SQLite WAL** and switches to **PostgreSQL 17** via one env var (`QILING_STORAGE=postgres`).
-- **Built-in Ed25519 signing + zero-downtime key rotation**: keys are AES-256-GCM wrapped at rest using an HKDF key derived from `QILING_PEPPER`. Optional HashiCorp Vault Transit adapter is available behind `ISignerAdapter`, wrapped in an async TTL cache with a bounded negative cache for unknown `kid`s.
-- **Device Proof-of-Possession (PoP)**: every lease activation, renewal, deactivation, artifact grant, content-key wrap, and offline checkout is signed by the client's Ed25519 device key against a single-use, tenant-scoped server challenge using unambiguous length-prefixed framing.
-- **No silent lockups or mass kicks**:
-  - Signing happens strictly **outside** database locks (never `FOR UPDATE` on `products`).
-  - Crashed clients' expired seats auto-recover (`expires_at_unix > now`).
-  - Atomic two-phase lease renewal protects against signer outages and provides a 15-second same-device idempotent retry window.
-  - Unbinding a single device revokes only that device's sessions without bumping license-wide `session_epoch`.
-  - Live database revocation checks run on every lease-scoped action so banned licenses cannot mint fresh grants during remaining lease TTL.
-- **Multi-Admin RBAC & operational guardrails (`v0.2.0`)**:
-  - Role hierarchy **`owner` > `operator` > `auditor`** enforced server-side with self-delete protection (`/admin/api/users`).
-  - Per-IP fixed-window rate limiting on auth & public routes (`429 rate_limit_exceeded`).
-  - Prometheus `GET /metrics` exporter with optional constant-time bearer token (`QILING_METRICS_TOKEN`).
-  - Strictly **in-memory** CSRF tokens (`HttpOnly; SameSite=Strict` cookies, zero `localStorage` usage).
-- **Commerce webhooks (Generic + Native Stripe)**: issue, suspend, or revoke licenses via HMAC-SHA256 `POST /v2/hooks/provision` or native **Stripe** `POST /v2/hooks/stripe` (constant-time `Stripe-Signature` `t`/`v1` multi-key verification), plus outbound event webhooks with delivery logs in the console.
-- **Encrypted content-key envelopes**: ephemeral P-256 ECDH + HKDF-SHA256 + AES-256-GCM bound to `(tenant, product, license, device_key_id, session_epoch)` AAD.
-- **Tamper-evident audit chain**: fields are normalized *before* SHA-256 hashing and stored verbatim; verify end-to-end integrity in the Web console or via `GET /admin/api/audit/verify`.
+## Why LingKey
 
-## Repository Layout
+- **Your keys, your server, no per-seat fees.** Apache-2.0, a single binary or Docker image, SQLite out of the box and PostgreSQL 17 when you grow. Nothing phones home.
+- **Hard to crack, easy to integrate.** Every activation is bound to an Ed25519 device key and answers a one-time server challenge, so a copied license key alone is useless. Leases, offline licenses and download grants are signed and verifiable on the client. SDKs for **C++ (Windows-ready), TypeScript and Python**.
+- **From payment to key without glue code.** Native Stripe webhooks and a generic HMAC webhook issue, suspend and revoke licenses automatically, with a bilingual (EN / 中文) admin console, RBAC, audit log and Prometheus metrics.
 
-```text
-qiling-gate/
-├── server/
-│   ├── QilingGate.Domain/    # Pure models, Protocol v2 framing, clock policy, crypto, AuditChain
-│   ├── QilingGate.Signing/   # LocalEd25519Signer, CachedSignerAdapter, optional VaultTransitSigner
-│   ├── QilingGate.Storage/   # Unified IGateStore + SQLite & PostgreSQL linear migrations (001_initial.sql)
-│   ├── QilingGate.Server/    # Minimal API host, /metrics, /docs, RBAC & bilingual Web Console (wwwroot/)
-│   └── QilingGate.Tests/     # xUnit v3 unit + real PostgreSQL 17 integration tests
-├── edge/artifact-gate/       # Optional Cloudflare Worker + R2 + 256-shard Durable Object download gate
-├── sdks/
-│   ├── cpp/                  # Standalone C++20 header library + Windows CNG/WinHTTP RAII + CMake
-│   ├── typescript/           # Zero-dependency WebCrypto Ed25519 SDK (Node 20+ / Bun / Deno)
-│   └── python/               # Clean Python 3.10+ SDK
-├── scripts/                  # Live HTTP E2E smoke test script (Node 22+)
-├── deploy/                   # Dockerfile, docker-compose.yml (SQLite / --profile postgres), .env.example
-└── docs/                     # Protocol v2 specification and security fix ledger
-```
+## Quick start
 
-## Quick Start
-
-### Prebuilt Single-File Binaries / Container
-
-Download `win-x64`, `linux-x64`, or `linux-arm64` archives (with `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/miscos330/qiling-gate/releases), or pull the container image:
+On a Linux server whose domain points at it (ports 80 and 443 open):
 
 ```bash
-docker pull ghcr.io/miscos330/qiling-gate:latest
-```
-
-### Local (.NET 10 SDK)
-
-```bash
-# Dev mode: ephemeral pepper, insecure cookies allowed. Data does NOT survive restarts.
-export QILING_DEV_MODE="true"
-export QILING_ADMIN_USER="admin"
-export QILING_ADMIN_PASSWORD="LocalDevPassw0rd!"
-
-dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
-# Web Console: http://127.0.0.1:8080/
-# API Docs:    http://127.0.0.1:8080/docs
-# Metrics:     http://127.0.0.1:8080/metrics
-```
-
-### Docker Compose
-
-Production stack with automatic HTTPS (Caddy), backups and upgrades: see the **[deployment guide](./docs/deploy.md)**.
-
-```bash
-./deploy/init.sh gate.example.com          # generates deploy/.env with fresh secrets (add --postgres for PostgreSQL 17)
+git clone https://github.com/miscos330/lingkey.git && cd lingkey
+./deploy/init.sh license.example.com      # generates deploy/.env with fresh secrets (add --postgres for PostgreSQL)
 docker compose -f deploy/docker-compose.yml up -d
-./deploy/backup.sh                         # consistent backup of .env + data (+ pg_dump)
 ```
 
-### Behind a reverse proxy
+Open `https://license.example.com/` and sign in with the admin password printed by `init.sh`. HTTPS certificates, backups (`./deploy/backup.sh`) and upgrades are covered in the [deployment guide](./docs/deploy.md).
 
-Per-IP rate limits must see the real client address. When running behind Nginx, Caddy, Traefik or a
-Cloudflare Tunnel, trust the proxy explicitly (forwarding headers from anyone else are ignored):
+Just trying it locally (.NET 10 SDK, data is thrown away on restart):
 
 ```bash
-QILING_TRUSTED_PROXIES=private          # or explicit IPs/CIDRs, e.g. 172.18.0.0/16
-QILING_CLIENT_IP_HEADER=CF-Connecting-IP # optional, for Cloudflare
+LINGKEY_DEV_MODE=true LINGKEY_ADMIN_PASSWORD='LocalDevPassw0rd!' \
+  dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
+# Console http://127.0.0.1:8080/ · API docs /docs · OpenAPI /openapi/v1.json
 ```
 
-### Run Tests
+Prebuilt binaries for Windows x64, Linux x64 and Linux arm64 are on the [Releases](https://github.com/miscos330/lingkey/releases) page, and the image is `ghcr.io/miscos330/lingkey` (amd64 + arm64).
+
+## What you get
+
+| | |
+|---|---|
+| **Licensing** | License keys, seat limits, expiring leases with automatic seat recovery, single-device unbind, suspend / revoke |
+| **Client security** | Ed25519 device proof-of-possession, signed leases, offline `.qlic` licenses, encrypted content keys, signed download grants ([edge gate](./edge/artifact-gate)) |
+| **Commerce** | Stripe webhooks (idempotent), generic HMAC provisioning webhook, outbound event webhooks with SSRF protection |
+| **Operations** | Bilingual web console, owner / operator / auditor roles, tamper-evident audit chain, rate limiting, `/metrics`, health checks |
+| **Deployment** | One-command Docker stack with Caddy auto-HTTPS, SQLite or PostgreSQL 17, backup and restore scripts, multi-arch images |
+
+## How it compares
+
+| | LingKey | Hosted licensing SaaS | Rolling your own |
+|---|---|---|---|
+| Cost | Free, your server | Monthly fee, often per license or seat | Your time |
+| Data location | Your server | Vendor's cloud | Your server |
+| Device-bound, signed activations | Built in | Varies | Usually skipped |
+| Offline licenses | Built in | Varies | Hard to get right |
+| Payment webhooks | Stripe + generic | Usually built in | DIY |
+| Source code | Apache-2.0 | Closed or source-available | Yours |
+
+## Ecosystem
+
+- [qiling-storefront](https://github.com/miscos330/qiling-storefront): self-hosted storefront that sells keys through LingKey's provisioning webhook.
+- [qiling-account](https://github.com/miscos330/qiling-account): customer accounts and desktop device-flow sign-in.
+- [qiling-tg-support](https://github.com/miscos330/qiling-tg-support): Telegram support and FAQ bot.
+
+## Development
 
 ```bash
 dotnet test QilingGate.sln -c Release
 ```
 
-## Companion Ecosystem
-
-- [**qiling-account**](https://github.com/miscos330/qiling-account) — Self-hosted customer account, email verification, Cloudflare Turnstile, and desktop device-flow identity service.
-- [**qiling-storefront**](https://github.com/miscos330/qiling-storefront) — Self-hosted digital license storefront (Next.js 15 + .NET 8 checkout/webhook backend) pairing with QilingGate's `/v2/hooks/provision`.
-- [**qiling-tg-support**](https://github.com/miscos330/qiling-tg-support) — Self-hosted Telegram support, ticket intake, text/OCR moderation, and FAQ knowledge-base bot with Web Console.
-
-## Contributing & Security
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
+Internal project and namespace names still use `QilingGate`; they will be renamed in a later release. See [CONTRIBUTING.md](./CONTRIBUTING.md), and report vulnerabilities privately as described in [SECURITY.md](./SECURITY.md).
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](./LICENSE).
+[Apache License 2.0](./LICENSE)

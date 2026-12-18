@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Restore a QilingGate deployment from an archive created by deploy/backup.sh.
+# Restore a LingKey deployment from an archive created by deploy/backup.sh.
 #
 #   ./deploy/restore.sh <archive.tar.gz> [--yes]
 #
 # Replaces the current /data volume (and the PostgreSQL database, if enabled) with the archive's
 # contents. If deploy/.env is missing, it is restored from the archive; if it exists, its
-# QILING_PEPPER must match the archive's, otherwise restored license keys would not validate.
+# LINGKEY_PEPPER must match the archive's, otherwise restored license keys would not validate.
 set -euo pipefail
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,13 +19,13 @@ ASSUME_YES=0
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 tar -C "$WORK" -xzf "$ARCHIVE"
-[ -f "$WORK/env" ] && [ -f "$WORK/data.tar.gz" ] || { echo "Not a QilingGate backup archive." >&2; exit 1; }
+[ -f "$WORK/env" ] && [ -f "$WORK/data.tar.gz" ] || { echo "Not a LingKey backup archive." >&2; exit 1; }
 
-pepper_of() { grep -E '^QILING_PEPPER=' "$1" | head -n1 | cut -d= -f2-; }
+pepper_of() { grep -E '^(LINGKEY|QILING)_PEPPER=' "$1" | head -n1 | cut -d= -f2-; }
 
 if [ -f "$DEPLOY_DIR/.env" ]; then
   if [ "$(pepper_of "$DEPLOY_DIR/.env")" != "$(pepper_of "$WORK/env")" ]; then
-    echo "QILING_PEPPER in deploy/.env differs from the backup's." >&2
+    echo "LINGKEY_PEPPER in deploy/.env differs from the backup's." >&2
     echo "Move deploy/.env aside to restore the backup's configuration, then run this again." >&2
     exit 1
   fi
@@ -35,24 +35,24 @@ else
 fi
 
 if [ "$ASSUME_YES" -ne 1 ]; then
-  read -r -p "This REPLACES the current QilingGate data. Continue? [y/N] " answer
+  read -r -p "This REPLACES the current LingKey data. Continue? [y/N] " answer
   case "$answer" in y|Y|yes|YES) ;; *) echo "Aborted."; exit 1 ;; esac
 fi
 
-uses_postgres() { grep -Eq '^QILING_STORAGE=postgres' "$DEPLOY_DIR/.env"; }
+uses_postgres() { grep -Eq '^(LINGKEY|QILING)_STORAGE=postgres' "$DEPLOY_DIR/.env"; }
 
-"${COMPOSE[@]}" stop qiling-gate >/dev/null 2>&1 || true
+"${COMPOSE[@]}" stop lingkey >/dev/null 2>&1 || true
 
 mkdir -p "$WORK/vol"
 cp "$WORK/data.tar.gz" "$WORK/vol/data.tar.gz"
 chmod 755 "$WORK/vol"
 chmod 644 "$WORK/vol/data.tar.gz"
-"${COMPOSE[@]}" run --rm --no-deps -T --entrypoint sh -v "$WORK/vol:/backup:ro" qiling-gate \
+"${COMPOSE[@]}" run --rm --no-deps -T --entrypoint sh -v "$WORK/vol:/backup:ro" lingkey \
   -c 'find /data -mindepth 1 -delete && tar -C /data -xzf /backup/data.tar.gz'
 echo "Restored /data."
 
 if uses_postgres; then
-  [ -f "$WORK/postgres.dump" ] || { echo "Backup has no postgres.dump but QILING_STORAGE=postgres." >&2; exit 1; }
+  [ -f "$WORK/postgres.dump" ] || { echo "Backup has no postgres.dump but LINGKEY_STORAGE=postgres." >&2; exit 1; }
   "${COMPOSE[@]}" up -d postgres >/dev/null
   until "${COMPOSE[@]}" exec -T postgres pg_isready -U qiling -d qiling_gate >/dev/null 2>&1; do sleep 2; done
   "${COMPOSE[@]}" exec -T postgres pg_restore -U qiling -d qiling_gate --clean --if-exists --no-owner < "$WORK/postgres.dump"
@@ -60,4 +60,4 @@ if uses_postgres; then
 fi
 
 "${COMPOSE[@]}" up -d
-echo "QilingGate restarted from $ARCHIVE"
+echo "LingKey restarted from $ARCHIVE"

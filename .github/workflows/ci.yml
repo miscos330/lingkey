@@ -50,7 +50,7 @@ jobs:
           dotnet-version: "10.0.x"
       - name: Run real PostgreSQL 17 integration suite
         env:
-          QILING_TEST_POSTGRES_DSN: Host=127.0.0.1;Port=5432;Database=qiling_test;Username=postgres;Password=pg_ci_test_password
+          LINGKEY_TEST_POSTGRES_DSN: Host=127.0.0.1;Port=5432;Database=qiling_test;Username=postgres;Password=pg_ci_test_password
         run: |
           set -o pipefail
           dotnet test server/QilingGate.Tests/QilingGate.Tests.csproj -c Release --filter "FullyQualifiedName~PostgresIntegrationTests" --nologo -v normal 2>&1 | tee /tmp/pg-test.log
@@ -75,20 +75,20 @@ jobs:
         run: dotnet publish server/QilingGate.Server/QilingGate.Server.csproj -c Release -o /tmp/qg-e2e-pub --no-self-contained --nologo
       - name: Run live E2E smoke test (TS SDK + Python SDK + RBAC + Stripe + /metrics + rate limit)
         env:
-          QILING_LISTEN_URL: http://127.0.0.1:18741
-          QILING_STORAGE: sqlite
-          QILING_SQLITE_PATH: /tmp/qg-e2e.db
-          QILING_KEYRING_PATH: /tmp/qg-e2e-keys.json
-          QILING_ALLOW_INSECURE_COOKIES: "true"
-          QILING_PEPPER: utf8:ci-e2e-test-pepper-value-0001
-          QILING_ADMIN_USER: admin
-          QILING_ADMIN_PASSWORD: CiAdminPassword2026!
-          QILING_METRICS_TOKEN: ci-metrics-token-local
-          QILING_STRIPE_WEBHOOK_SECRET: ci-stripe-webhook-local
-          QILING_PROVISION_WEBHOOK_SECRET: ci-provision-webhook-local
-          QILING_RATE_LIMIT_AUTH_PER_MIN: "8"
-          QILING_E2E_URL: http://127.0.0.1:18741
-          QILING_E2E_CHECK_RATELIMIT: "1"
+          LINGKEY_LISTEN_URL: http://127.0.0.1:18741
+          LINGKEY_STORAGE: sqlite
+          LINGKEY_SQLITE_PATH: /tmp/qg-e2e.db
+          LINGKEY_KEYRING_PATH: /tmp/qg-e2e-keys.json
+          LINGKEY_ALLOW_INSECURE_COOKIES: "true"
+          LINGKEY_PEPPER: utf8:ci-e2e-test-pepper-value-0001
+          LINGKEY_ADMIN_USER: admin
+          LINGKEY_ADMIN_PASSWORD: CiAdminPassword2026!
+          LINGKEY_METRICS_TOKEN: ci-metrics-token-local
+          LINGKEY_STRIPE_WEBHOOK_SECRET: ci-stripe-webhook-local
+          LINGKEY_PROVISION_WEBHOOK_SECRET: ci-provision-webhook-local
+          LINGKEY_RATE_LIMIT_AUTH_PER_MIN: "8"
+          LINGKEY_E2E_URL: http://127.0.0.1:18741
+          LINGKEY_E2E_CHECK_RATELIMIT: "1"
         run: |
           rm -f /tmp/qg-e2e.db* /tmp/qg-e2e-keys.json
           (cd /tmp/qg-e2e-pub && exec dotnet QilingGate.Server.dll) > /tmp/qg-server.log 2>&1 &
@@ -195,11 +195,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f deploy/Dockerfile -t qiling-gate:ci .
+      - run: docker build -f deploy/Dockerfile -t lingkey:ci .
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Cross-build linux/arm64 image (same path as the release)
-        run: docker buildx build -f deploy/Dockerfile --platform linux/arm64 -t qiling-gate:ci-arm64 .
+        run: docker buildx build -f deploy/Dockerfile --platform linux/arm64 -t lingkey:ci-arm64 .
 
   deploy-stack:
     name: Deploy Stack (init + Caddy HTTPS + backup/restore)
@@ -209,11 +209,11 @@ jobs:
       - name: ShellCheck deploy scripts
         run: shellcheck deploy/*.sh
       - name: Build gate image for the stack
-        run: docker build -f deploy/Dockerfile -t ghcr.io/miscos330/qiling-gate:ci .
+        run: docker build -f deploy/Dockerfile -t ghcr.io/miscos330/lingkey:ci .
       - name: Bring up the stack on localhost
         run: |
           ./deploy/init.sh localhost
-          sed -i 's/^QILING_IMAGE_TAG=.*/QILING_IMAGE_TAG=ci/' deploy/.env
+          sed -i 's/^LINGKEY_IMAGE_TAG=.*/LINGKEY_IMAGE_TAG=ci/' deploy/.env
           docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
           curl -fsSk https://localhost/healthz
           if ./deploy/init.sh localhost; then echo 'init.sh overwrote an existing .env'; exit 1; fi

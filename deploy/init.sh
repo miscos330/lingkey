@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate deploy/.env with fresh secrets for a QilingGate production deployment.
+# Generate deploy/.env with fresh secrets for a LingKey production deployment.
 #
 #   ./deploy/init.sh <domain> [--postgres] [--force]
 #
@@ -35,7 +35,7 @@ if [[ ! "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
 fi
 
 if [ -f "$ENV_FILE" ] && [ "$FORCE" -ne 1 ]; then
-  echo "deploy/.env already exists. Refusing to overwrite it: it holds QILING_PEPPER, and losing" >&2
+  echo "deploy/.env already exists. Refusing to overwrite it: it holds LINGKEY_PEPPER, and losing" >&2
   echo "the pepper makes every issued license key unusable. Use --force only on a fresh install." >&2
   exit 1
 fi
@@ -67,18 +67,18 @@ umask 077
 cp "$EXAMPLE" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 
-set_kv QILING_DOMAIN "$DOMAIN"
-set_kv QILING_PEPPER "$PEPPER"
-set_kv QILING_ADMIN_PASSWORD "$ADMIN_PASSWORD"
-set_kv QILING_METRICS_TOKEN "$METRICS_TOKEN"
-set_kv QILING_TRUSTED_PROXIES "private"
+set_kv LINGKEY_DOMAIN "$DOMAIN"
+set_kv LINGKEY_PEPPER "$PEPPER"
+set_kv LINGKEY_ADMIN_PASSWORD "$ADMIN_PASSWORD"
+set_kv LINGKEY_METRICS_TOKEN "$METRICS_TOKEN"
+set_kv LINGKEY_TRUSTED_PROXIES "private"
 
 if [ "$USE_POSTGRES" -eq 1 ]; then
   PG_PASSWORD="$(rand_pw 32)"
   set_kv COMPOSE_PROFILES "postgres"
   set_kv POSTGRES_PASSWORD "$PG_PASSWORD"
-  set_kv QILING_STORAGE "postgres"
-  set_kv QILING_POSTGRES_DSN "Host=postgres;Port=5432;Database=qiling_gate;Username=qiling;Password=$PG_PASSWORD"
+  set_kv LINGKEY_STORAGE "postgres"
+  set_kv LINGKEY_POSTGRES_DSN "Host=postgres;Port=5432;Database=qiling_gate;Username=qiling;Password=$PG_PASSWORD"
 fi
 
 cat <<MSG
@@ -90,7 +90,7 @@ Created deploy/.env (mode 600).
   Admin password:  $ADMIN_PASSWORD
 
 IMPORTANT: back up deploy/.env now and keep it somewhere safe and private.
-It contains QILING_PEPPER; without it, the database backups cannot be used.
+It contains LINGKEY_PEPPER; without it, the database backups cannot be used.
 
 Next:
   docker compose -f deploy/docker-compose.yml up -d

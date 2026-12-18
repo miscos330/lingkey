@@ -1,4 +1,4 @@
-// QilingGate Admin Console
+// LingKey Admin Console
 // Security invariant: CSRF token and session state stay strictly inside module memory (zero localStorage).
 let csrfToken = null;
 let currentTab = 'overview';
@@ -724,7 +724,7 @@ $('lic-export-csv').addEventListener('click', () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `qiling-licenses-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `lingkey-licenses-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
   showToast(lang === 'zh' ? `已导出 ${rows.length} 条记录。` : `Exported ${rows.length} license(s).`);

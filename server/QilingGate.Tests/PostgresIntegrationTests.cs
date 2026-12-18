@@ -9,17 +9,17 @@ namespace QilingGate.Tests;
 
 /// <summary>
 /// Real PostgreSQL 17 integration test suite. Automatically executes in CI when
-/// `QILING_TEST_POSTGRES_DSN` is set, and skips cleanly on offline developer machines.
+/// `LINGKEY_TEST_POSTGRES_DSN` is set, and skips cleanly on offline developer machines.
 /// </summary>
 public sealed class PostgresIntegrationTests
 {
-    private static string? GetDsn() => Environment.GetEnvironmentVariable("QILING_TEST_POSTGRES_DSN");
+    private static string? GetDsn() => Environment.GetEnvironmentVariable("LINGKEY_TEST_POSTGRES_DSN");
 
     [Fact]
     public async Task FullLifecycle_Concurrency_Revocation_Unbind_Audit_OnRealPostgres()
     {
         var dsn = GetDsn();
-        Assert.SkipWhen(string.IsNullOrWhiteSpace(dsn), "QILING_TEST_POSTGRES_DSN not configured.");
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(dsn), "LINGKEY_TEST_POSTGRES_DSN not configured.");
 
         var clock = new MutableClock(1_790_000_000);
         await using var store = new PostgresGateStore(dsn!);

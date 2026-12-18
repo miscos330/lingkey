@@ -9,14 +9,14 @@ using QilingGate.Storage;
 
 if (args.Contains(HealthProbe.Flag))
 {
-    Environment.Exit(await HealthProbe.RunAsync(Environment.GetEnvironmentVariable("QILING_LISTEN_URL")));
+    Environment.Exit(await HealthProbe.RunAsync(EnvVars.Get("LINGKEY_LISTEN_URL")));
 }
 
 var options = ServerOptions.FromEnvironment();
 var startupErrors = options.ValidateForStartup();
 if (startupErrors.Count > 0)
 {
-    Console.Error.WriteLine("QilingGate refused to start because of unsafe configuration:");
+    Console.Error.WriteLine("LingKey refused to start because of unsafe configuration:");
     foreach (var e in startupErrors)
         Console.Error.WriteLine("  - " + e);
     Environment.Exit(2);
@@ -52,15 +52,15 @@ IGateStore store = options.StorageProvider switch
 {
     "sqlite" => new SqliteGateStore(options.SqlitePath),
     "postgres" or "postgresql" => new PostgresGateStore(
-        options.PostgresConnectionString ?? throw new InvalidOperationException("QILING_POSTGRES_DSN is required when QILING_STORAGE=postgres.")),
-    _ => throw new InvalidOperationException($"Unsupported QILING_STORAGE provider: {options.StorageProvider}"),
+        options.PostgresConnectionString ?? throw new InvalidOperationException("LINGKEY_POSTGRES_DSN is required when LINGKEY_STORAGE=postgres.")),
+    _ => throw new InvalidOperationException($"Unsupported LINGKEY_STORAGE provider: {options.StorageProvider}"),
 };
 
 ISignerAdapter rawSigner;
 if (options.SignerProvider == "vault")
 {
-    var vaultAddr = options.VaultAddress ?? throw new InvalidOperationException("QILING_VAULT_ADDR is required when QILING_SIGNER=vault.");
-    var vaultToken = options.VaultToken ?? throw new InvalidOperationException("QILING_VAULT_TOKEN is required when QILING_SIGNER=vault.");
+    var vaultAddr = options.VaultAddress ?? throw new InvalidOperationException("LINGKEY_VAULT_ADDR is required when LINGKEY_SIGNER=vault.");
+    var vaultToken = options.VaultToken ?? throw new InvalidOperationException("LINGKEY_VAULT_TOKEN is required when LINGKEY_SIGNER=vault.");
     rawSigner = new VaultTransitSigner(new HttpClient(), new Uri(vaultAddr), vaultToken, options.VaultKeyName, options.VaultMount);
 }
 else
@@ -138,14 +138,16 @@ if (existingAdmin is null)
     await store.EnsureAdminUserAsync(defaultTenant.Id, adminUser, PasswordHasher.Hash(options.BootstrapAdminPassword), "owner", bootNow);
     app.Logger.LogInformation("Bootstrapped admin user '{User}' for tenant '{Tenant}'.", adminUser, defaultTenant.Slug);
     if (generatedAdminPassword)
-        app.Logger.LogWarning("Ephemeral bootstrap admin password (set QILING_ADMIN_PASSWORD in production): {Password}", options.BootstrapAdminPassword);
+        app.Logger.LogWarning("Ephemeral bootstrap admin password (set LINGKEY_ADMIN_PASSWORD in production): {Password}", options.BootstrapAdminPassword);
 }
 if (clientIp.HasTrustedProxies)
-    app.Logger.LogInformation("Trusting forwarded client IPs from QILING_TRUSTED_PROXIES={Proxies}.", options.TrustedProxies);
+    app.Logger.LogInformation("Trusting forwarded client IPs from LINGKEY_TRUSTED_PROXIES={Proxies}.", options.TrustedProxies);
 if (generatedDevPepper)
-    app.Logger.LogWarning("QILING_DEV_MODE: using an ephemeral QILING_PEPPER. All license keys and signing keys become unusable after restart. Never use dev mode in production.");
+    app.Logger.LogWarning("LINGKEY_DEV_MODE: using an ephemeral LINGKEY_PEPPER. All license keys and signing keys become unusable after restart. Never use dev mode in production.");
+if (EnvVars.AnyLegacySet())
+    app.Logger.LogInformation("QILING_* environment variables are still honoured, but the project is now LingKey: rename them to LINGKEY_* (e.g. sed -i 's/^QILING_/LINGKEY_/' deploy/.env).");
 if (options.DevMode)
-    app.Logger.LogWarning("QILING_DEV_MODE is enabled: relaxed startup checks and insecure cookies are allowed. Do not use in production.");
+    app.Logger.LogWarning("LINGKEY_DEV_MODE is enabled: relaxed startup checks and insecure cookies are allowed. Do not use in production.");
 
 // Security headers middleware
 app.Use(async (ctx, next) =>
@@ -205,7 +207,7 @@ app.MapGet("/healthz", async (CancellationToken ct) =>
     return Results.Ok(new
     {
         status = "ok",
-        service = "qiling-gate",
+        service = "lingkey",
         version = ServiceVersion,
         storage = store.ProviderName,
         signer = options.SignerProvider,
@@ -232,13 +234,13 @@ app.MapGet("/openapi/v1.json", () => Results.Text(OpenApiDocumentBuilder.Json, "
 app.MapGet("/docs", () => Results.Text("""
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QilingGate API Reference</title>
+<title>LingKey API Reference</title>
 <style>body{font:14px/1.6 system-ui,sans-serif;max-width:920px;margin:32px auto;padding:0 20px;color:#0f172a;background:#f8fafc}
 h1{margin:0 0 4px}code{font-family:ui-monospace,Consolas,monospace;background:#e2e8f0;padding:2px 6px;border-radius:4px}
 .ep{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;margin:10px 0;display:flex;gap:12px;align-items:baseline}
 .m{font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px;text-transform:uppercase;color:#fff}
 .get{background:#2563eb}.post{background:#16a34a}.put{background:#d97706}.delete{background:#dc2626}</style>
-</head><body><h1>QilingGate API Reference</h1>
+</head><body><h1>LingKey API Reference</h1>
 <p>OpenAPI 3.1 JSON: <a href="/openapi/v1.json">/openapi/v1.json</a> · <a href="/">Admin Console</a> · <a href="/metrics">Prometheus /metrics</a></p>
 <div id="list">Loading…</div>
 <script>fetch('/openapi/v1.json').then(r=>r.json()).then(spec=>{const el=document.getElementById('list');el.innerHTML='';

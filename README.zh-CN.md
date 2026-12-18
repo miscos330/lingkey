@@ -1,83 +1,80 @@
-# QilingGate（器灵开源授权网关）
+# 灵钥 LingKey
 
-[![CI](https://github.com/miscos330/qiling-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/miscos330/qiling-gate/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/miscos330/qiling-gate)](https://github.com/miscos330/qiling-gate/releases)
+[![CI](https://github.com/miscos330/lingkey/actions/workflows/ci.yml/badge.svg)](https://github.com/miscos330/lingkey/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/miscos330/lingkey)](https://github.com/miscos330/lingkey/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512bd4.svg)](https://dotnet.microsoft.com/)
 
-> 轻量、现代、可自托管的开源软件授权与 Ed25519 签名验证平台。  
-> **Apache-2.0** · **.NET 10 LTS** · **SQLite（零配置默认）/ PostgreSQL 17（生产）** · **内置 Ed25519 + 可选 Vault Transit**
+**面向独立开发者和小团队的开源自托管软件授权服务。**
+卡密授权、设备激活、离线许可、下载签名，一条命令部署在你自己的服务器上。
 
-[English README](./README.md) · [Protocol v2 协议规范](./docs/protocol-v2.md) · [安全模型与 18 项架构修复](./docs/security-and-fixes.md) · [更新日志](./CHANGELOG.md) · [安全策略](./SECURITY.md)
+[English](./README.md) · [部署指南](./docs/deploy.zh-CN.md) · [功能详解](./docs/features.zh-CN.md) · [协议规范](./docs/protocol-v2.md) · [更新日志](./CHANGELOG.md)
 
-## 核心特性
+> 本项目原名 **QilingGate（器灵）**。已有部署无需修改即可继续运行，旧的 `QILING_*` 配置仍然有效，详见[更新日志](./CHANGELOG.md)。
 
-- **极简架构（4 个核心项目 + 单二进制部署）**：内置 Public Protocol v2 API、Admin API、交互式文档（`/docs`）、OpenAPI 3.1（`/openapi/v1.json`）、Prometheus 指标（`/metrics`）与 **EN / 中文双语** 亮/暗 Web 管理控制台；默认 SQLite WAL 开箱即用，一行环境变量切 PostgreSQL 17。
-- **内置 Ed25519 签名与零停机轮换**：密钥库使用 `QILING_PEPPER` 派生的 HKDF 密钥做 AES-256-GCM 静态加密；可选对接 HashiCorp Vault Transit，全链路异步 + TTL 正向缓存 + 有界未知 `kid` 负向缓存（防伪造 `kid` 打爆上游）。
-- **真实设备密钥 PoP（Proof-of-Possession）**：每次激活、续期、释放、签发下载令牌、封装内容密钥与离线许可签出，均需客户端使用 Ed25519 设备私钥对服务端一次性挑战（带 `server_unix` 时钟锚点与长度前缀规范化编码）签名。
-- **彻底解决历史高并发与稳定性痛点**：
-  - 签名与数据库锁解耦，**绝不对 `products` 表加 `FOR UPDATE` 排他锁**。
-  - 并发席位统计严格过滤 `expires_at_unix > now`，客户端崩溃/断电自动回收席位。
-  - 两阶段原子续期（先校验 → 锁外签名 → CAS 原子切换），签名失败不污染数据库，且提供 15 秒同设备幂等重试窗口，不再因网络丢包误判重放踢爆全员。
-  - **单设备解绑不自增 `session_epoch`**，同卡密其他在线设备不受影响。
-  - 所有租约派生动作（下载 Grant / 内容密钥信封 / 离线许可）实时回查数据库吊销状态与 `session_epoch`。
-  - 管理端 `Step-Up` 二次验证有效期强制限制在 `1–30` 分钟（默认 `10` 分钟）；CSRF Token 仅驻留前端内存（严禁写入 `localStorage`）；非法 Cookie 仅做只读查询，零写库。
-- **多管理员 RBAC 与生产级防护（`v0.2.0`）**：
-  - 支持 **`owner` > `operator` > `auditor`** 三级角色权限（`/admin/api/users`，禁止自删当前管理员）。
-  - 内置按 IP 固定窗口限流（认证默认 `30/min`、公开 API 默认 `180/min`，超限返回 `429 rate_limit_exceeded`）。
-  - Prometheus `GET /metrics` 实时指标端点，支持可选 Bearer Token 恒定时间鉴权（`QILING_METRICS_TOKEN`）。
-  - 控制台内置产品行内编辑、许可搜索/状态筛选/防注入 CSV 导出、离线 `.qlic` 验签面板与 Webhook 投递日志。
-- **通用 Webhook + 原生 Stripe 支付对接**：支持平台无关的 `POST /v2/hooks/provision`（HMAC-SHA256）以及原生 `POST /v2/hooks/stripe`（恒定时间 `Stripe-Signature` `t`/`v1` 多密钥轮换验签与 `±300s` 防重放，覆盖下单发卡与退款/退订自动吊销）。
-- **防篡改 SHA-256 审计链**：所有字段先归一化再计算长度前缀哈希并原样落库，控制台一键校验全链完整性；CI 已接入真实 PostgreSQL 17 集成测试与全链路 HTTP E2E。
+## 为什么选灵钥
 
-## 快速启动
+- **密钥和数据都在你手里，没有按席位收费。** Apache-2.0 开源，单个二进制或 Docker 镜像即可运行；默认 SQLite 开箱即用，规模变大后可切换到 PostgreSQL 17。不会向任何第三方回传数据。
+- **难破解，好接入。** 每次激活都绑定客户端的 Ed25519 设备密钥，并要求签名服务端的一次性挑战，只拿到卡密本身无法使用。租约、离线许可和下载令牌都带签名，客户端可以本地校验。提供 **C++（支持 Windows）、TypeScript、Python** SDK。
+- **从付款到发卡，不用自己写胶水代码。** 原生对接 Stripe，也支持通用 HMAC Webhook，自动签发、暂停、吊销授权。自带中英双语管理后台、多角色权限、审计日志和 Prometheus 监控。
 
-### 预编译单文件二进制 / 容器镜像
+## 快速开始
 
-可直接从 [GitHub Releases](https://github.com/miscos330/qiling-gate/releases) 下载 `win-x64`、`linux-x64`、`linux-arm64` 压缩包（附 `SHA256SUMS.txt`），或拉取容器镜像：
+准备一台 Linux 服务器，域名解析到这台机器，并开放 80 和 443 端口：
 
 ```bash
-docker pull ghcr.io/miscos330/qiling-gate:latest
-```
-
-### 本地运行（.NET 10 SDK）
-
-```powershell
-# 开发模式：自动生成临时 pepper，允许非 HTTPS Cookie；重启后数据不可用，切勿用于生产
-$env:QILING_DEV_MODE = "true"
-$env:QILING_ADMIN_USER = "admin"
-$env:QILING_ADMIN_PASSWORD = "LocalDevPassw0rd!"
-dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
-# Web 控制台: http://127.0.0.1:8080/
-# API 文档:   http://127.0.0.1:8080/docs
-# 监控指标:   http://127.0.0.1:8080/metrics
-```
-
-### Docker Compose（生产部署）
-
-带自动 HTTPS（Caddy）、备份和升级说明的完整步骤见 **[部署指南](./docs/deploy.zh-CN.md)**。
-
-```bash
-./deploy/init.sh gate.example.com          # 生成带新密钥的 deploy/.env（加 --postgres 使用 PostgreSQL 17）
+git clone https://github.com/miscos330/lingkey.git && cd lingkey
+./deploy/init.sh license.example.com      # 生成带新密钥的 deploy/.env（加 --postgres 使用 PostgreSQL）
 docker compose -f deploy/docker-compose.yml up -d
-./deploy/backup.sh                         # 一致性备份 .env + 数据（+ pg_dump）
 ```
 
-### 部署在反向代理之后
+打开 `https://license.example.com/`，用 `init.sh` 打印出来的管理员密码登录。HTTPS 证书、备份（`./deploy/backup.sh`）和升级见[部署指南](./docs/deploy.zh-CN.md)。
 
-按 IP 限流需要拿到真实客户端地址。放在 Nginx、Caddy、Traefik 或 Cloudflare Tunnel 之后时，需要显式信任代理（来自其他来源的转发头会被忽略）：
+只想在本地试一下（需要 .NET 10 SDK，重启后数据会丢失）：
 
 ```bash
-QILING_TRUSTED_PROXIES=private          # 或写明具体 IP/CIDR，例如 172.18.0.0/16
-QILING_CLIENT_IP_HEADER=CF-Connecting-IP # 可选，Cloudflare 场景使用
+LINGKEY_DEV_MODE=true LINGKEY_ADMIN_PASSWORD='LocalDevPassw0rd!' \
+  dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
+# 控制台 http://127.0.0.1:8080/ · API 文档 /docs · OpenAPI /openapi/v1.json
 ```
 
-### 运行测试
+[Releases](https://github.com/miscos330/lingkey/releases) 页面提供 Windows x64、Linux x64、Linux arm64 的预编译包，镜像为 `ghcr.io/miscos330/lingkey`（amd64 + arm64）。
+
+## 功能一览
+
+| | |
+|---|---|
+| **授权** | 卡密、并发席位、自动过期回收的租约、单设备解绑、暂停与吊销 |
+| **客户端安全** | Ed25519 设备持有证明、签名租约、离线 `.qlic` 许可、加密内容密钥、下载签名（[边缘下载网关](./edge/artifact-gate)） |
+| **支付对接** | Stripe Webhook（幂等去重）、通用 HMAC 发卡 Webhook、带 SSRF 防护的事件推送 |
+| **运维** | 中英双语后台、owner / operator / auditor 三级角色、防篡改审计链、限流、`/metrics`、健康检查 |
+| **部署** | 一条命令的 Docker 部署（Caddy 自动 HTTPS）、SQLite 或 PostgreSQL 17、备份恢复脚本、多架构镜像 |
+
+## 和其他方案对比
+
+| | 灵钥 LingKey | 商业授权 SaaS | 自己从零写 |
+|---|---|---|---|
+| 成本 | 免费，用自己的服务器 | 按月付费，常按授权数或席位计费 | 自己的时间 |
+| 数据存放 | 你的服务器 | 厂商的云 | 你的服务器 |
+| 设备绑定、签名激活 | 内置 | 视产品而定 | 往往省略 |
+| 离线许可 | 内置 | 视产品而定 | 很难做对 |
+| 支付回调 | Stripe + 通用 Webhook | 通常内置 | 自己写 |
+| 源代码 | Apache-2.0 | 闭源或仅源码可见 | 自己的 |
+
+## 配套项目
+
+- [qiling-storefront](https://github.com/miscos330/qiling-storefront)：自托管发卡商城，通过灵钥的发卡 Webhook 自动发放卡密。
+- [qiling-account](https://github.com/miscos330/qiling-account)：用户账号与桌面端设备码登录。
+- [qiling-tg-support](https://github.com/miscos330/qiling-tg-support)：Telegram 客服与 FAQ 机器人。
+
+## 开发
 
 ```bash
 dotnet test QilingGate.sln -c Release
 ```
 
-## 开源协议
+内部项目名和命名空间暂时仍是 `QilingGate`，会在之后的版本中改名。贡献方式见 [CONTRIBUTING.md](./CONTRIBUTING.md)，安全漏洞请按 [SECURITY.md](./SECURITY.md) 私下报告。
 
-基于 [Apache License 2.0](./LICENSE) 发布。贡献规范与安全漏洞披露请见 [CONTRIBUTING.md](./CONTRIBUTING.md) 和 [SECURITY.md](./SECURITY.md)。
+## 许可证
+
+[Apache License 2.0](./LICENSE)

@@ -54,13 +54,13 @@ public sealed class ClientIpResolver
             if (raw.Contains('/'))
             {
                 if (!IPNetwork.TryParse(raw, out var net))
-                    throw new FormatException($"QILING_TRUSTED_PROXIES: invalid CIDR '{raw}'.");
+                    throw new FormatException($"LINGKEY_TRUSTED_PROXIES: invalid CIDR '{raw}'.");
                 list.Add(net);
             }
             else
             {
                 if (!IPAddress.TryParse(raw, out var ip))
-                    throw new FormatException($"QILING_TRUSTED_PROXIES: invalid IP address '{raw}'.");
+                    throw new FormatException($"LINGKEY_TRUSTED_PROXIES: invalid IP address '{raw}'.");
                 ip = Normalize(ip);
                 list.Add(new IPNetwork(ip, ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? 32 : 128));
             }

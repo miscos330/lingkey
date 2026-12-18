@@ -21,7 +21,7 @@ This eliminates newline/delimiter smuggling between adjacent fields across Serve
 ## 2. Unified Time & Expiry Boundaries
 
 - **Expired rule**: a credential, lease, challenge, or grant is expired if and only if `expires_at_unix <= now_unix`.
-- **Not-before leeway**: newly issued leases and artifact grants set `not_before_unix = issued_at_unix - QILING_NBF_LEEWAY_SECONDS` (default `5`).
+- **Not-before leeway**: newly issued leases and artifact grants set `not_before_unix = issued_at_unix - LINGKEY_NBF_LEEWAY_SECONDS` (default `5`).
 - **Active window check**: `not_before_unix <= now_unix + max_clock_skew` **and** `expires_at_unix + max_clock_skew > now_unix`.
 - **Client clock synchronization**: every `POST /v2/challenges` response includes `server_unix`. Clients MUST compute `offset = server_unix - local_unix` and sign PoP timestamps with `local_unix + offset` rather than raw local wall-clock time.
 - **Renewal grace window**: a lease may be renewed while `now_unix < expires_at_unix + grace_seconds`.

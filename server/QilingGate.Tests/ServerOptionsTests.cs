@@ -24,7 +24,7 @@ public sealed class ServerOptionsTests
         opt.PepperSpec = "";
         var errors = opt.ValidateForStartup();
         Assert.Single(errors);
-        Assert.Contains("QILING_PEPPER", errors[0]);
+        Assert.Contains("LINGKEY_PEPPER", errors[0]);
 
         opt.DevMode = true;
         Assert.Empty(opt.ValidateForStartup());
@@ -38,7 +38,7 @@ public sealed class ServerOptionsTests
     {
         var opt = Valid();
         opt.PepperSpec = pepper;
-        Assert.Contains(opt.ValidateForStartup(), e => e.Contains("QILING_PEPPER"));
+        Assert.Contains(opt.ValidateForStartup(), e => e.Contains("LINGKEY_PEPPER"));
     }
 
     [Fact]
@@ -48,8 +48,8 @@ public sealed class ServerOptionsTests
         opt.BootstrapAdminPassword = "replace-with-strong-admin-password";
         opt.StripeWebhookSecret = "whsec_change_me";
         var errors = opt.ValidateForStartup();
-        Assert.Contains(errors, e => e.Contains("QILING_ADMIN_PASSWORD"));
-        Assert.Contains(errors, e => e.Contains("QILING_STRIPE_WEBHOOK_SECRET"));
+        Assert.Contains(errors, e => e.Contains("LINGKEY_ADMIN_PASSWORD"));
+        Assert.Contains(errors, e => e.Contains("LINGKEY_STRIPE_WEBHOOK_SECRET"));
     }
 
     [Fact]
