@@ -27,6 +27,8 @@ public sealed class ServerOptions
     public string? InboundProvisionWebhookSecret { get; set; }
     public string? StripeWebhookSecret { get; set; }
     public string? MetricsBearerToken { get; set; }
+    /// <summary>Allow outbound webhooks to http:// and private/loopback addresses (SSRF risk). Default: false.</summary>
+    public bool WebhookAllowPrivateNetworks { get; set; } = false;
     /// <summary>Comma-separated IPs/CIDRs (or "loopback" / "private") whose X-Forwarded-For is trusted.</summary>
     public string? TrustedProxies { get; set; }
     /// <summary>Optional single-value client IP header set by a trusted edge, e.g. CF-Connecting-IP or X-Real-IP.</summary>
@@ -75,6 +77,7 @@ public sealed class ServerOptions
             InboundProvisionWebhookSecret = Env("QILING_PROVISION_WEBHOOK_SECRET"),
             StripeWebhookSecret = Env("QILING_STRIPE_WEBHOOK_SECRET"),
             MetricsBearerToken = Env("QILING_METRICS_TOKEN"),
+            WebhookAllowPrivateNetworks = EnvBool("QILING_WEBHOOK_ALLOW_PRIVATE_NETWORKS", false),
             TrustedProxies = Env("QILING_TRUSTED_PROXIES"),
             ClientIpHeader = Env("QILING_CLIENT_IP_HEADER"),
             RateLimitAuthPerMinute = Math.Clamp(EnvInt("QILING_RATE_LIMIT_AUTH_PER_MIN", 30), 5, 10_000),

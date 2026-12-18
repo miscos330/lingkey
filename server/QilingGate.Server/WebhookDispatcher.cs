@@ -12,9 +12,12 @@ public sealed class WebhookDispatcher
     private readonly HttpClient _http;
     private readonly TimeProvider _clock;
 
-    public WebhookDispatcher(IGateStore store, HttpClient http, TimeProvider? clock = null)
+    private readonly WebhookUrlPolicy _policy;
+
+    public WebhookDispatcher(IGateStore store, HttpClient http, TimeProvider? clock = null, WebhookUrlPolicy? policy = null)
     {
         _store = store;
+        _policy = policy ?? new WebhookUrlPolicy(allowPrivateNetworks: false);
         _http = http;
         _http.Timeout = TimeSpan.FromSeconds(8);
         _clock = clock ?? TimeProvider.System;
@@ -99,9 +102,10 @@ public sealed class WebhookDispatcher
             string? err = null;
             try
             {
-                if (!Uri.TryCreate(hook.Url, UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http"))
+                var policyError = _policy.Validate(hook.Url);
+                if (policyError is not null || !Uri.TryCreate(hook.Url, UriKind.Absolute, out var uri))
                 {
-                    err = "invalid_webhook_url_scheme";
+                    err = policyError ?? "invalid_webhook_url_scheme";
                 }
                 else
                 {
