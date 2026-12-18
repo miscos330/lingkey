@@ -1,4 +1,5 @@
 // Live HTTP end-to-end smoke suite for QilingGate v0.2.0+ (Node 22+, zero external deps).
+import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 import { QilingGateClient, generateDeviceIdentity } from '../sdks/typescript/src/index.ts';
 
@@ -67,7 +68,8 @@ async function main() {
 
   // 1. Health, interactive /docs, and OpenAPI 3.1
   const health = await waitHealthy();
-  const expectedVer = process.env.QILING_EXPECTED_VERSION || '0.2.1';
+  const expectedVer = process.env.QILING_EXPECTED_VERSION ||
+    readFileSync(new URL('../Directory.Build.props', import.meta.url), 'utf8').match(/<Version>([^<]+)<\/Version>/)[1];
   assert(health.version === expectedVer, `expected version ${expectedVer}, got ${health.version}`);
   const docs = await reqJson('/docs');
   assert(docs.status === 200 && docs.text.includes('QilingGate API Reference'), 'GET /docs failed');

@@ -1,9 +1,13 @@
 # Multi-stage non-root build for QilingGate (Apache-2.0)
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# The SDK stage runs natively on the build host and cross-publishes for the target
+# architecture, so multi-arch images (linux/amd64 + linux/arm64) build without emulation.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
 WORKDIR /src
 COPY Directory.Build.props QilingGate.sln ./
 COPY server/ server/
-RUN dotnet publish server/QilingGate.Server/QilingGate.Server.csproj -c Release -o /app/publish --no-self-contained
+RUN dotnet publish server/QilingGate.Server/QilingGate.Server.csproj -c Release -o /app/publish --no-self-contained \
+      -a "$(case "$TARGETARCH" in arm64) echo arm64 ;; *) echo x64 ;; esac)"
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app

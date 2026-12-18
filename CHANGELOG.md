@@ -2,12 +2,28 @@
 
 All notable changes to **QilingGate** are documented here.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-18
+
+First release aimed at third-party self-hosting. See [docs/deploy.md](./docs/deploy.md).
+
+### Security
+- **Refuse to start with unsafe secrets**: outside the new `QILING_DEV_MODE`, a missing `QILING_PEPPER` or any placeholder secret from `.env.example` now stops the server (exit code 2) instead of silently generating an ephemeral pepper that made every license key unusable after a restart. `QILING_ALLOW_INSECURE_COOKIES` now defaults to `false`.
+- **Webhook SSRF protection**: outbound webhooks must be `https://` to public addresses; resolved IPs are re-checked at connect time (DNS rebinding), redirects and proxies are disabled. Opt-out: `QILING_WEBHOOK_ALLOW_PRIVATE_NETWORKS=true`.
+- **Real client IP behind reverse proxies**: new `QILING_TRUSTED_PROXIES` / `QILING_CLIENT_IP_HEADER`; forwarding headers are honored only from trusted peers, so per-IP rate limits work behind Nginx, Caddy, Traefik or Cloudflare without being spoofable.
+
+### Fixed
+- **Stripe webhook idempotency**: one license per Stripe event id (new `external_events` table, migration `002`); redeliveries answer `action: "duplicate"` and never re-emit a key.
+- **Docker health check**: the image has no `curl`; the binary now probes itself with `--healthcheck`.
+
+### Added
+- **One-command production stack**: `deploy/init.sh`, Caddy automatic HTTPS, optional PostgreSQL 17, `deploy/backup.sh` / `deploy/restore.sh`, bilingual deployment guide, CI job exercising the stack.
+- **Multi-arch container images** (`linux/amd64`, `linux/arm64`) on GHCR.
+- Ordered, idempotent embedded migrations.
 
 ### Changed
 - **Runtime upgraded to .NET 10 LTS** (.NET 8 reached end of support in November 2026): `net10.0` target, C# 14, `sdk:10.0` / `aspnet:10.0` container images, CI and release workflows on `10.0.x`, `Microsoft.Data.Sqlite` 10.0.16 and `Npgsql` 10.0.4.
-
-### Added
+- The service version now has a single source (`<Version>` in `Directory.Build.props`), used by `/healthz`, `/metrics`, OpenAPI and the E2E suite.
+- **Breaking**: `deploy/docker-compose.yml` no longer publishes port `8080` on the host; traffic goes through Caddy on 80/443 (see the deployment guide for an override).
 - **Windows C++20 SDK AV-lock resilient atomic file replace**: added `qiling_gate::win::atomic_replace_file_with_retry` in `sdks/cpp/include/qiling_gate/win_raii.hpp` with bounded backoff retries on transient Win32 `ERROR_ACCESS_DENIED`, `ERROR_SHARING_VIOLATION`, and `ERROR_LOCK_VIOLATION` locks, plus Windows selftest coverage.
 - **Companion ecosystem links**: documented companion self-hosted repositories (`qiling-account`, `qiling-storefront`, `qiling-tg-support`) in `README.md`.
 

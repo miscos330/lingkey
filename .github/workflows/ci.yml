@@ -196,3 +196,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f deploy/Dockerfile -t qiling-gate:ci .
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Cross-build linux/arm64 image (same path as the release)
+        run: docker buildx build -f deploy/Dockerfile --platform linux/arm64 -t qiling-gate:ci-arm64 .
