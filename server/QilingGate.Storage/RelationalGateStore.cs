@@ -58,17 +58,21 @@ public abstract class RelationalGateStore : IGateStore
 
     public virtual async Task InitializeAsync(CancellationToken ct = default)
     {
-        var sql = MigrationLoader.Load(MigrationFolder, "001_initial.sql");
-        await RunWriteTxAsync(async (conn, tx, token) =>
+        // Every migration is idempotent (CREATE ... IF NOT EXISTS) and is applied in order on each startup.
+        foreach (var version in MigrationLoader.Versions)
         {
-            await ExecNonQueryAsync(conn, tx, sql, null, token);
-            await ExecNonQueryAsync(
-                conn, tx,
-                "INSERT INTO schema_migrations (version, applied_at_unix) VALUES (@v, @t) ON CONFLICT(version) DO NOTHING",
-                new Dictionary<string, object?> { ["@v"] = "001_initial", ["@t"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds() },
-                token);
-            return 0;
-        }, ct);
+            var sql = MigrationLoader.Load(MigrationFolder, version + ".sql");
+            await RunWriteTxAsync(async (conn, tx, token) =>
+            {
+                await ExecNonQueryAsync(conn, tx, sql, null, token);
+                await ExecNonQueryAsync(
+                    conn, tx,
+                    "INSERT INTO schema_migrations (version, applied_at_unix) VALUES (@v, @t) ON CONFLICT(version) DO NOTHING",
+                    new Dictionary<string, object?> { ["@v"] = version, ["@t"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds() },
+                    token);
+                return 0;
+            }, ct);
+        }
     }
 
     public Task<Tenant> EnsureTenantAsync(string slug, string name, long nowUnix, CancellationToken ct = default)
@@ -189,6 +193,48 @@ public abstract class RelationalGateStore : IGateStore
     public Task<License> CreateLicenseAsync(License license, CancellationToken ct = default) =>
         RunWriteTxAsync(async (conn, tx, token) =>
         {
+            await InsertLicenseAsync(conn, tx, license, token);
+            return license;
+        }, ct);
+
+    public Task<(License License, bool Created)> CreateLicenseOnceAsync(
+        License license, string provider, string externalEventId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(provider)) throw new ArgumentException("provider is required", nameof(provider));
+        if (string.IsNullOrWhiteSpace(externalEventId)) throw new ArgumentException("externalEventId is required", nameof(externalEventId));
+
+        return RunWriteTxAsync(async (conn, tx, token) =>
+        {
+            var claimed = await ExecNonQueryAsync(conn, tx,
+                @"INSERT INTO external_events (tenant_id, provider, event_id, license_id, created_at_unix)
+                  VALUES (@tid, @prov, @eid, @lid, @c)
+                  ON CONFLICT (tenant_id, provider, event_id) DO NOTHING",
+                new Dictionary<string, object?>
+                {
+                    ["@tid"] = license.TenantId,
+                    ["@prov"] = provider,
+                    ["@eid"] = externalEventId,
+                    ["@lid"] = license.Id,
+                    ["@c"] = license.CreatedAtUnix,
+                }, token);
+
+            if (claimed == 0)
+            {
+                var existing = await QuerySingleAsync(conn, tx,
+                    SelectLicenseSql + " WHERE id = (SELECT license_id FROM external_events WHERE tenant_id = @tid AND provider = @prov AND event_id = @eid)",
+                    new Dictionary<string, object?> { ["@tid"] = license.TenantId, ["@prov"] = provider, ["@eid"] = externalEventId },
+                    ReadLicense, token)
+                    ?? throw new InvalidOperationException($"external event {provider}:{externalEventId} references a missing license");
+                return (existing, false);
+            }
+
+            await InsertLicenseAsync(conn, tx, license, token);
+            return (license, true);
+        }, ct);
+    }
+
+    private async Task InsertLicenseAsync(DbConnection conn, DbTransaction tx, License license, CancellationToken token)
+    {
             await ExecNonQueryAsync(conn, tx,
                 @"INSERT INTO licenses (id, tenant_id, product_id, key_hash_hex, key_prefix, label, status, max_seats, lease_ttl_seconds, grace_seconds, session_epoch, expires_at_unix, metadata_json, created_at_unix, updated_at_unix)
                   VALUES (@id, @tid, @pid, @kh, @kp, @lbl, @st, @seats, @ttl, @grace, @epoch, @exp, @meta, @c, @u)",
@@ -210,8 +256,7 @@ public abstract class RelationalGateStore : IGateStore
                     ["@c"] = license.CreatedAtUnix,
                     ["@u"] = license.UpdatedAtUnix,
                 }, token);
-            return license;
-        }, ct);
+    }
 
     public Task<License?> GetLicenseByIdAsync(string tenantId, string licenseId, CancellationToken ct = default) =>
         RunReadAsync((conn, token) => QuerySingleAsync(conn, null,

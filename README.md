@@ -3,10 +3,10 @@
 [![CI](https://github.com/miscos330/qiling-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/miscos330/qiling-gate/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/miscos330/qiling-gate)](https://github.com/miscos330/qiling-gate/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![.NET](https://img.shields.io/badge/.NET-8.0-512bd4.svg)](https://dotnet.microsoft.com/)
+[![.NET](https://img.shields.io/badge/.NET-10.0-512bd4.svg)](https://dotnet.microsoft.com/)
 
 > Self-hosted, open-source software licensing, Ed25519 lease signing, and encrypted content-key platform.  
-> **Apache-2.0** · **.NET 8** · **SQLite (zero-setup) & PostgreSQL 17** · **Built-in Ed25519 + optional Vault Transit**
+> **Apache-2.0** · **.NET 10 LTS** · **SQLite (zero-setup) & PostgreSQL 17** · **Built-in Ed25519 + optional Vault Transit**
 
 [中文说明 (README.zh-CN.md)](./README.zh-CN.md) · [Protocol v2 Spec](./docs/protocol-v2.md) · [Security & Engineering Fixes](./docs/security-and-fixes.md) · [Changelog](./CHANGELOG.md) · [Security Policy](./SECURITY.md)
 
@@ -60,12 +60,13 @@ Download `win-x64`, `linux-x64`, or `linux-arm64` archives (with `SHA256SUMS.txt
 docker pull ghcr.io/miscos330/qiling-gate:latest
 ```
 
-### Local (.NET 8+ SDK)
+### Local (.NET 10 SDK)
 
 ```bash
-export QILING_PEPPER="utf8:replace-with-at-least-16-chars-dev-secret"
+# Dev mode: ephemeral pepper, insecure cookies allowed. Data does NOT survive restarts.
+export QILING_DEV_MODE="true"
 export QILING_ADMIN_USER="admin"
-export QILING_ADMIN_PASSWORD="change-me-strong-pass"
+export QILING_ADMIN_PASSWORD="LocalDevPassw0rd!"
 
 dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
 # Web Console: http://127.0.0.1:8080/
