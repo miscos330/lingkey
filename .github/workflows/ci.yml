@@ -98,12 +98,45 @@ jobs:
           python3 - <<'PY'
           import sys
           sys.path.insert(0, "sdks/python")
-          from qiling_gate import QilingGateClient
-          cli = QilingGateClient("http://127.0.0.1:18741", tenant="default")
+          from lingkey import LingKeyClient
+          cli = LingKeyClient("http://127.0.0.1:18741", tenant="default")
           ch = cli.issue_challenge("activate")
           assert ch.get("challenge_id") and ch.get("nonce") and ch.get("server_unix", 0) > 0, ch
           print("PYTHON_LIVE_CHALLENGE_PASS", ch["challenge_id"])
           PY
+      - name: Run the Node and Python examples against a live server
+        env:
+          LINGKEY_LISTEN_URL: http://127.0.0.1:18743
+          LINGKEY_SQLITE_PATH: /tmp/qg-ex.db
+          LINGKEY_KEYRING_PATH: /tmp/qg-ex-keys.json
+          LINGKEY_ALLOW_INSECURE_COOKIES: "true"
+          LINGKEY_PEPPER: utf8:ci-examples-test-pepper-value-01
+          LINGKEY_ADMIN_PASSWORD: CiAdminPassword2026!
+          LINGKEY_URL: http://127.0.0.1:18743
+        run: |
+          (cd /tmp/qg-e2e-pub && exec dotnet QilingGate.Server.dll) > /tmp/qg-ex.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true; cat /tmp/qg-ex.log | tail -50' EXIT
+          for i in $(seq 1 40); do curl -fs "$LINGKEY_URL/healthz" >/dev/null && break; sleep 0.5; done
+          npm --prefix sdks/typescript ci --no-audit --no-fund
+          npm --prefix sdks/typescript run build
+          (cd examples/node && npm install --no-save --no-audit --no-fund "$GITHUB_WORKSPACE/sdks/typescript")
+          pip install "cryptography>=42"
+          key() { node "$GITHUB_WORKSPACE/scripts/demo-license.mjs" | python3 -c "import sys,json;print(json.load(sys.stdin)['license_key'])"; }
+          (cd examples/node \
+            && LINGKEY_LICENSE_KEY="$(key)" node license-check.mjs | tee /tmp/ex-node.txt \
+            && node license-check.mjs | grep 'Renewed existing lease' \
+            && node license-check.mjs --deactivate)
+          grep -q LICENSE_OK /tmp/ex-node.txt
+          (cd examples/python && export PYTHONPATH="$GITHUB_WORKSPACE/sdks/python" \
+            && LINGKEY_LICENSE_KEY="$(key)" python3 license_check.py | tee /tmp/ex-py.txt \
+            && python3 license_check.py | grep 'Renewed existing lease' \
+            && python3 license_check.py --deactivate)
+          grep -q LICENSE_OK /tmp/ex-py.txt
+          if (cd examples/python && PYTHONPATH="$GITHUB_WORKSPACE/sdks/python" LINGKEY_LICENSE_KEY=BAD-KEY python3 license_check.py); then
+            echo "a bad license key was accepted"; exit 1
+          fi
+          echo EXAMPLES_PASS
 
   sdks-and-edge:
     name: SDKs (C++20 / TS / Python) & Edge
@@ -136,6 +169,27 @@ jobs:
           });
           "
 
+      - name: SDK versions match the server version
+        run: |
+          V=$(sed -n 's#.*<Version>\(.*\)</Version>.*#\1#p' Directory.Build.props)
+          TS=$(node -p "require('./sdks/typescript/package.json').version")
+          PY=$(sed -n 's/^version = "\(.*\)"/\1/p' sdks/python/pyproject.toml)
+          PYI=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' sdks/python/lingkey/__init__.py)
+          echo "server=$V ts=$TS py=$PY py_init=$PYI"
+          [ "$V" = "$TS" ] && [ "$V" = "$PY" ] && [ "$V" = "$PYI" ]
+
+      - name: TypeScript SDK build (npm package "lingkey")
+        run: |
+          npm --prefix sdks/typescript ci --no-audit --no-fund
+          npm --prefix sdks/typescript run build
+          (cd sdks/typescript && npm pack --dry-run 2>&1 | tee /tmp/pack.txt) && grep -q 'dist/index.d.ts' /tmp/pack.txt
+          node -e "import('./sdks/typescript/dist/index.js').then(async (m) => {
+            const d = await m.generateDeviceIdentity();
+            const d2 = await m.importDeviceIdentity(JSON.parse(JSON.stringify(await m.exportDeviceIdentity(d))));
+            if (d.deviceKeyId !== d2.deviceKeyId || m.QilingGateClient !== m.LingKeyClient) throw new Error('sdk build mismatch');
+            console.log('TS_SDK_BUILD_PASS');
+          });"
+
       - name: Edge Artifact Gate helper self-check
         run: |
           node --experimental-strip-types -e "
@@ -155,7 +209,7 @@ jobs:
           python3 - <<'PY'
           import sys
           sys.path.insert(0, "sdks/python")
-          from qiling_gate import (
+          from lingkey import (
               ClockSync, canonical_encode, compute_device_key_id,
               compute_shard_hex, is_active_window, is_expired, normalize_license_key,
           )
@@ -169,6 +223,18 @@ jobs:
           assert len({compute_shard_hex(f"agt_{i}") for i in range(200)}) > 100
           print("PYTHON_SDK_PASS")
           PY
+
+      - name: Python SDK package build (PyPI "lingkey")
+        run: |
+          python3 -m pip install --quiet build "cryptography>=42"
+          python3 -m build sdks/python --outdir /tmp/py-dist
+          python3 -m pip install --quiet /tmp/py-dist/lingkey-*.whl
+          cd /tmp && python3 -W error::DeprecationWarning -c "
+          import lingkey
+          d = lingkey.DeviceIdentity.generate()
+          assert lingkey.DeviceIdentity.from_dict(d.to_dict()).device_key_id == d.device_key_id
+          print('PY_SDK_BUILD_PASS', lingkey.__version__)
+          "
 
       - name: C++20 SDK CMake build & test
         run: |
@@ -215,7 +281,7 @@ jobs:
           ./deploy/init.sh localhost
           sed -i 's/^LINGKEY_IMAGE_TAG=.*/LINGKEY_IMAGE_TAG=ci/' deploy/.env
           docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
-          curl -fsSk https://localhost/healthz
+          curl -fsSk --retry 15 --retry-all-errors --retry-delay 2 https://localhost/healthz
           if ./deploy/init.sh localhost; then echo 'init.sh overwrote an existing .env'; exit 1; fi
       - name: Backup and restore round-trip
         run: |
@@ -224,7 +290,7 @@ jobs:
           tar -tzf "$archive" | grep -q './data.tar.gz'
           ./deploy/restore.sh "$archive" --yes
           docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
-          curl -fsSk https://localhost/healthz
+          curl -fsSk --retry 15 --retry-all-errors --retry-delay 2 https://localhost/healthz
       - name: Stack logs on failure
         if: failure()
         run: docker compose -f deploy/docker-compose.yml logs --no-color

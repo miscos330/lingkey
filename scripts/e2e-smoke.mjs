@@ -34,7 +34,7 @@ async function reqJson(path, opts = {}) {
 }
 
 async function waitHealthy() {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 240; i++) { // up to 60 s: cold starts on shared CI runners can be slow
     try {
       const r = await reqJson('/healthz');
       if (r.status === 200 && r.data?.status === 'ok') return r.data;

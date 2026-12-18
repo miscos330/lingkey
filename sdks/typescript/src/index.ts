@@ -1,4 +1,4 @@
-// QilingGate TypeScript SDK (zero dependencies, WebCrypto Ed25519, Apache-2.0)
+// LingKey TypeScript SDK (zero dependencies, WebCrypto Ed25519, Apache-2.0)
 
 export interface SignedEnvelope {
   algorithm: string;
@@ -25,7 +25,7 @@ export function base64UrlEncode(bytes: Uint8Array): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function base64UrlDecode(text: string): Uint8Array {
+export function base64UrlDecode(text: string): Uint8Array<ArrayBuffer> {
   const pad = text.length % 4 === 0 ? "" : "=".repeat(4 - (text.length % 4));
   const bin = atob(text.replace(/-/g, "+").replace(/_/g, "/") + pad);
   const out = new Uint8Array(bin.length);
@@ -47,7 +47,7 @@ export function normalizeLicenseKey(raw: string): string {
 }
 
 /** Unambiguous length-prefixed framing: "<utf8ByteLen>:<utf8Bytes>\n". */
-export function canonicalEncode(fields: string[]): Uint8Array {
+export function canonicalEncode(fields: string[]): Uint8Array<ArrayBuffer> {
   const parts = fields.map((f) => {
     const body = enc.encode(f);
     const hdr = enc.encode(`${body.byteLength}:`);
@@ -64,27 +64,64 @@ export function canonicalEncode(fields: string[]): Uint8Array {
   return merged;
 }
 
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
+async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", bytes);
   return hexEncode(new Uint8Array(d));
 }
 
-export async function generateDeviceIdentity(): Promise<{
+/** An Ed25519 device key pair. Persist it (see exportDeviceIdentity) so the same machine keeps the same seat. */
+export interface DeviceIdentity {
   keyPair: CryptoKeyPair;
   publicKeyBase64Url: string;
   deviceKeyId: string;
-}> {
-  const keyPair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
-  const rawPub = new Uint8Array(await crypto.subtle.exportKey("raw", keyPair.publicKey));
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", rawPub));
-  return {
-    keyPair,
-    publicKeyBase64Url: base64UrlEncode(rawPub),
-    deviceKeyId: "dk_" + hexEncode(digest.slice(0, 12)),
-  };
 }
 
-export class QilingGateClient {
+/** JSON-safe form of a DeviceIdentity. Keep it private: whoever holds it can act as this device. */
+export interface SerializedDeviceIdentity {
+  v: 1;
+  private_key_pkcs8: string;
+  public_key: string;
+}
+
+export async function computeDeviceKeyId(rawPublicKey: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", rawPublicKey));
+  return "dk_" + hexEncode(digest.slice(0, 12));
+}
+
+export async function generateDeviceIdentity(): Promise<DeviceIdentity> {
+  const keyPair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const rawPub = new Uint8Array(await crypto.subtle.exportKey("raw", keyPair.publicKey));
+  return { keyPair, publicKeyBase64Url: base64UrlEncode(rawPub), deviceKeyId: await computeDeviceKeyId(rawPub) };
+}
+
+export async function exportDeviceIdentity(device: DeviceIdentity): Promise<SerializedDeviceIdentity> {
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", device.keyPair.privateKey));
+  return { v: 1, private_key_pkcs8: base64UrlEncode(pkcs8), public_key: device.publicKeyBase64Url };
+}
+
+export async function importDeviceIdentity(saved: SerializedDeviceIdentity): Promise<DeviceIdentity> {
+  if (saved?.v !== 1) throw new Error("unsupported device identity format");
+  const rawPub = base64UrlDecode(saved.public_key);
+  const privateKey = await crypto.subtle.importKey("pkcs8", base64UrlDecode(saved.private_key_pkcs8), { name: "Ed25519" }, true, ["sign"]);
+  const publicKey = await crypto.subtle.importKey("raw", rawPub, { name: "Ed25519" }, true, ["verify"]);
+  return { keyPair: { privateKey, publicKey }, publicKeyBase64Url: saved.public_key, deviceKeyId: await computeDeviceKeyId(rawPub) };
+}
+
+/** Thrown for non-2xx responses; `code` is the server's machine-readable error (e.g. "license_revoked"). */
+export class LingKeyError extends Error {
+  readonly code: string;
+  readonly status: number;
+  constructor(code: string, status: number) {
+    super(`LingKey ${status}: ${code}`);
+    this.name = "LingKeyError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export interface Jwk { kty: string; crv: string; kid: string; x: string; [k: string]: unknown }
+
+export class LingKeyClient {
   private readonly baseUrl: string;
   private readonly tenant: string;
   private clockOffsetSeconds = 0;
@@ -108,9 +145,22 @@ export class QilingGateClient {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = (await res.json()) as Record<string, unknown>;
-    if (!res.ok) throw new Error(String(data.error ?? `HTTP ${res.status}`));
+    return LingKeyClient.readJson<T>(res);
+  }
+
+  private static async readJson<T>(res: Response): Promise<T> {
+    const text = await res.text();
+    let data: Record<string, unknown> = {};
+    try { data = text ? JSON.parse(text) : {}; } catch { /* non-JSON error page */ }
+    if (!res.ok) throw new LingKeyError(String(data.error ?? `http_${res.status}`), res.status);
     return data as T;
+  }
+
+  /** Public signing keys (JWKS). Cache them in your app to verify leases offline. */
+  async fetchJwks(): Promise<Jwk[]> {
+    const res = await fetch(`${this.baseUrl}/v2/jwks`);
+    const data = await LingKeyClient.readJson<{ keys: Jwk[] }>(res);
+    return data.keys;
   }
 
   async issueChallenge(purpose: string, deviceKeyId?: string): Promise<{ challenge_id: string; nonce: string; server_unix: number }> {
@@ -144,7 +194,7 @@ export class QilingGateClient {
     licenseKey: string;
     clientBuild?: string;
     fingerprintLabel?: string;
-    device: { keyPair: CryptoKeyPair; publicKeyBase64Url: string; deviceKeyId: string };
+    device: DeviceIdentity;
   }): Promise<LeaseResponse> {
     const prod = params.productCode.trim().toLowerCase();
     const build = (params.clientBuild ?? "").trim();
@@ -174,7 +224,7 @@ export class QilingGateClient {
     leaseId: string;
     refreshToken: string;
     clientBuild?: string;
-    device: { keyPair: CryptoKeyPair; publicKeyBase64Url: string; deviceKeyId: string };
+    device: DeviceIdentity;
   }): Promise<LeaseResponse> {
     const build = (params.clientBuild ?? "").trim();
     const ch = await this.issueChallenge("renew", params.device.deviceKeyId);
@@ -196,6 +246,34 @@ export class QilingGateClient {
     });
   }
 
+  /** Release this device's seat (e.g. on uninstall or "sign out"). */
+  async deactivate(params: { leaseId: string; device: DeviceIdentity }): Promise<{ deactivated: boolean; lease_id: string }> {
+    const leaseId = params.leaseId.trim();
+    const ch = await this.issueChallenge("deactivate", params.device.deviceKeyId);
+    const pop = await this.signPop("deactivate", ch.challenge_id, ch.nonce, params.device.deviceKeyId, params.device.keyPair.privateKey, [leaseId]);
+    return this.postJson("/v2/leases/deactivate", {
+      tenant: this.tenant,
+      lease_id: leaseId,
+      challenge_id: ch.challenge_id,
+      nonce: ch.nonce,
+      device_public_key: params.device.publicKeyBase64Url,
+      timestamp_unix: pop.timestamp,
+      signature: pop.signature,
+    });
+  }
+
+  /** Verify a lease envelope against a set of JWKS keys (picks the key by `key_id`). Works offline. */
+  static async verifyEnvelopeWithJwks<T = Record<string, unknown>>(
+    envelope: SignedEnvelope,
+    keys: Jwk[],
+    maxClockSkewSeconds = 60,
+    nowUnix = Math.floor(Date.now() / 1000),
+  ): Promise<{ valid: boolean; payload?: T; error?: string }> {
+    const key = keys.find((k) => k.kid === envelope.key_id);
+    if (!key) return { valid: false, error: "unknown_key_id" };
+    return LingKeyClient.verifyEnvelopeOffline<T>(envelope, key.x, maxClockSkewSeconds, nowUnix);
+  }
+
   static async verifyEnvelopeOffline<T = Record<string, unknown>>(
     envelope: SignedEnvelope,
     issuerPublicKeyBase64Url: string,
@@ -214,3 +292,8 @@ export class QilingGateClient {
     return { valid: true, payload };
   }
 }
+
+/** @deprecated Renamed to LingKeyClient (the project was formerly QilingGate). */
+export const QilingGateClient = LingKeyClient;
+/** @deprecated Renamed to LingKeyClient. */
+export type QilingGateClient = LingKeyClient;
