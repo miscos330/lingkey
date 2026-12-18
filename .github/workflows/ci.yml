@@ -122,15 +122,15 @@ jobs:
           npm --prefix sdks/typescript run build
           (cd examples/node && npm install --no-save --no-audit --no-fund "$GITHUB_WORKSPACE/sdks/typescript")
           pip install "cryptography>=42"
-          key() { node scripts/demo-license.mjs | python3 -c "import sys,json;print(json.load(sys.stdin)['license_key'])"; }
+          key() { node "$GITHUB_WORKSPACE/scripts/demo-license.mjs" | python3 -c "import sys,json;print(json.load(sys.stdin)['license_key'])"; }
           (cd examples/node \
             && LINGKEY_LICENSE_KEY="$(key)" node license-check.mjs | tee /tmp/ex-node.txt \
-            && node license-check.mjs | grep -q 'Renewed existing lease' \
+            && node license-check.mjs | grep 'Renewed existing lease' \
             && node license-check.mjs --deactivate)
           grep -q LICENSE_OK /tmp/ex-node.txt
           (cd examples/python && export PYTHONPATH="$GITHUB_WORKSPACE/sdks/python" \
             && LINGKEY_LICENSE_KEY="$(key)" python3 license_check.py | tee /tmp/ex-py.txt \
-            && python3 license_check.py | grep -q 'Renewed existing lease' \
+            && python3 license_check.py | grep 'Renewed existing lease' \
             && python3 license_check.py --deactivate)
           grep -q LICENSE_OK /tmp/ex-py.txt
           if (cd examples/python && PYTHONPATH="$GITHUB_WORKSPACE/sdks/python" LINGKEY_LICENSE_KEY=BAD-KEY python3 license_check.py); then
