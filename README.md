@@ -8,7 +8,7 @@
 **Open-source, self-hosted software licensing for indie developers and small teams.**
 License keys, device activation, offline licenses and signed downloads, on your own server, deployed with one command.
 
-[中文说明](./README.zh-CN.md) · [Deployment guide](./docs/deploy.md) · [Features in depth](./docs/features.md) · [Protocol v2](./docs/protocol-v2.md) · [Changelog](./CHANGELOG.md)
+[Documentation](https://miscos330.github.io/lingkey/) · [中文说明](./README.zh-CN.md) · [Deployment guide](./docs/deploy.md) · [Features in depth](./docs/features.md) · [Protocol v2](./docs/protocol-v2.md) · [Changelog](./CHANGELOG.md)
 
 > Formerly **QilingGate**. Existing deployments keep working: `QILING_*` settings are still read. See the [changelog](./CHANGELOG.md).
 
