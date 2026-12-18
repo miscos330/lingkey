@@ -6,8 +6,8 @@ Security fixes are maintained on the `main` branch and published in tagged relea
 
 | Version | Supported |
 | ------- | --------- |
-| `0.2.x` | Yes |
-| `< 0.2.0` | Upgrade to latest `0.2.x` |
+| `0.3.x` | Yes |
+| `< 0.3.0` | Upgrade to latest `0.3.x` |
 
 ## Reporting a Vulnerability
 
