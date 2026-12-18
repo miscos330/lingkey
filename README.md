@@ -76,12 +76,12 @@ dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
 
 ### Docker Compose
 
+Production stack with automatic HTTPS (Caddy), backups and upgrades: see the **[deployment guide](./docs/deploy.md)**.
+
 ```bash
-cp deploy/.env.example deploy/.env
-# Edit deploy/.env with a generated QILING_PEPPER (`openssl rand -base64 32`) and QILING_ADMIN_PASSWORD
-docker compose -f deploy/docker-compose.yml up -d --build
-# Optional PostgreSQL 17:
-docker compose -f deploy/docker-compose.yml --profile postgres up -d
+./deploy/init.sh gate.example.com          # generates deploy/.env with fresh secrets (add --postgres for PostgreSQL 17)
+docker compose -f deploy/docker-compose.yml up -d
+./deploy/backup.sh                         # consistent backup of .env + data (+ pg_dump)
 ```
 
 ### Behind a reverse proxy

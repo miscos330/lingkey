@@ -53,13 +53,14 @@ dotnet run --project server/QilingGate.Server/QilingGate.Server.csproj
 # 监控指标:   http://127.0.0.1:8080/metrics
 ```
 
-### Docker Compose
+### Docker Compose（生产部署）
+
+带自动 HTTPS（Caddy）、备份和升级说明的完整步骤见 **[部署指南](./docs/deploy.zh-CN.md)**。
 
 ```bash
-cp deploy/.env.example deploy/.env
-docker compose -f deploy/docker-compose.yml up -d --build
-# 启用 PostgreSQL 17：
-docker compose -f deploy/docker-compose.yml --profile postgres up -d
+./deploy/init.sh gate.example.com          # 生成带新密钥的 deploy/.env（加 --postgres 使用 PostgreSQL 17）
+docker compose -f deploy/docker-compose.yml up -d
+./deploy/backup.sh                         # 一致性备份 .env + 数据（+ pg_dump）
 ```
 
 ### 部署在反向代理之后

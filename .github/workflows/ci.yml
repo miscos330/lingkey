@@ -196,3 +196,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f deploy/Dockerfile -t qiling-gate:ci .
+
+  deploy-stack:
+    name: Deploy Stack (init + Caddy HTTPS + backup/restore)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck deploy scripts
+        run: shellcheck deploy/*.sh
+      - name: Build gate image for the stack
+        run: docker build -f deploy/Dockerfile -t ghcr.io/miscos330/qiling-gate:ci .
+      - name: Bring up the stack on localhost
+        run: |
+          ./deploy/init.sh localhost
+          sed -i 's/^QILING_IMAGE_TAG=.*/QILING_IMAGE_TAG=ci/' deploy/.env
+          docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
+          curl -fsSk https://localhost/healthz
+          if ./deploy/init.sh localhost; then echo 'init.sh overwrote an existing .env'; exit 1; fi
+      - name: Backup and restore round-trip
+        run: |
+          ./deploy/backup.sh
+          archive=$(ls -t deploy/backups/*.tar.gz | head -n1)
+          tar -tzf "$archive" | grep -q './data.tar.gz'
+          ./deploy/restore.sh "$archive" --yes
+          docker compose -f deploy/docker-compose.yml up -d --wait --wait-timeout 180
+          curl -fsSk https://localhost/healthz
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs --no-color
