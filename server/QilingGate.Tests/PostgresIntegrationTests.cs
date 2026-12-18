@@ -98,5 +98,17 @@ public sealed class PostgresIntegrationTests
         var audit = await store.ListAuditEntriesAsync(tenant.Id, 500, ascending: true);
         var check = AuditChain.Verify(audit);
         Assert.True(check.Valid, check.Reason);
+
+        // External event idempotency: concurrent duplicate webhook deliveries issue exactly one license
+        var evtId = "evt_" + Guid.NewGuid().ToString("N");
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ =>
+        {
+            var (plain, prefix) = KeyHasher.GenerateLicenseKey("PG");
+            return store.CreateLicenseOnceAsync(new License(
+                RelationalGateStore.NewId("lic"), tenant.Id, prod.Id, hasher.HashLicenseKey(plain), prefix, "stripe",
+                LicenseStatus.Active, 1, 300, 90, 1, null, "{}", clock.Unix, clock.Unix), "stripe", evtId);
+        }));
+        Assert.Single(attempts, a => a.Created);
+        Assert.Single(attempts.Select(a => a.License.Id).Distinct());
     }
 }
