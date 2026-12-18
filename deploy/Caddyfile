@@ -1,0 +1,13 @@
+# Caddy obtains and renews a Let's Encrypt / ZeroSSL certificate for QILING_DOMAIN automatically.
+# Requirements: the domain's DNS A/AAAA record points at this server and ports 80 + 443 are reachable.
+# With QILING_DOMAIN=localhost Caddy uses its own local CA (for testing only).
+{$QILING_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy qiling-gate:8080
+}
